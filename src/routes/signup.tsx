@@ -1,6 +1,6 @@
 import { Link, createFileRoute, redirect, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
-import { AuthLayout, PasswordInput } from '#/components/auth'
+import { AuthLayout, PasswordInput, SubmitButton, refuse } from '#/components/auth'
 import { NewOrderRow } from '#/components/showcase'
 import { ErrorText, Field, TextLink } from '#/components/ui'
 import { signup } from '#/lib/api/session'
@@ -25,6 +25,7 @@ function Signup() {
   const [form, setForm] = useState({ name: '', phone: '', password: '' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(false)
   const check = useHumanCheck('signup')
   const errors = {
     name: t('Enter your name.'),
@@ -51,6 +52,7 @@ function Signup() {
         className="mt-8 space-y-4"
         onSubmit={async (e) => {
           e.preventDefault()
+          const asked = e.currentTarget
           setBusy(true)
           setError('')
           const human = await check.token()
@@ -60,7 +62,11 @@ function Signup() {
           }
           const res = await signup({ data: { ...form, human } })
           setBusy(false)
-          if ('error' in res && res.error) return setError(errors[res.error])
+          if ('error' in res && res.error) {
+            refuse(asked, { name: 'name', phone: 'tel', exists: 'tel', password: 'new-password', limit: '', bot: '' }[res.error])
+            return setError(errors[res.error])
+          }
+          setDone(true)
           await router.invalidate()
           router.navigate({ to: '/onboard' })
         }}
@@ -76,9 +82,9 @@ function Signup() {
         </Field>
         <div ref={check.slot} />
         <ErrorText>{error}</ErrorText>
-        <button className="btn btn-lg w-full" disabled={busy}>
-          {busy ? t('Creating your account') : t('Continue')}
-        </button>
+        <SubmitButton busy={busy} done={done} doing={t('Creating your account')}>
+          {t('Continue')}
+        </SubmitButton>
         <p className="text-13 leading-relaxed text-muted">
           {t('By continuing you agree to the')} <TextLink to="/terms">{t('Terms')}</TextLink> {t('and')}{' '}
           <TextLink to="/privacy">{t('Privacy')}</TextLink>.

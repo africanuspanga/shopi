@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { Camera, Clock, Loader2, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useInk } from '#/components/shop-motion'
 import { ErrorText, Field, FieldGroup, Img, Switch, showFirstError } from '#/components/ui'
 import type { PublicService } from '#/lib/api/booking'
 import { deleteService, saveService, type MyService } from '#/lib/api/services'
@@ -41,10 +42,11 @@ export function DayStrip({
   useEffect(() => {
     row.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
   }, [value])
+  useInk(row, value, 16)
   return (
     <div className={className}>
       <p className="mb-2 text-13 text-muted">{monthText(lang, value || days[0]?.day || today)}</p>
-      <div ref={fit ? undefined : row} className={fit ? 'grid grid-cols-7 gap-1.5 md:flex md:gap-2' : 'hide-scroll -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0'}>
+      <div ref={row} className={fit ? 'ink-row grid grid-cols-7 gap-1.5 md:flex md:gap-2' : 'ink-row hide-scroll -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0'}>
         {days.map((d) => {
           const on = d.day === value
           const n = marks?.[d.day] ?? 0
@@ -86,6 +88,8 @@ export function TimeGrid({
   empty: ReactNode
 }) {
   const t = useT()
+  const grid = useRef<HTMLDivElement>(null)
+  useInk(grid, value)
   if (loading)
     return (
       <p className="flex min-h-24 items-center justify-center gap-2 text-14 text-muted">
@@ -99,7 +103,7 @@ export function TimeGrid({
     { label: t('Evening'), list: times.filter((m) => m >= 17 * 60) },
   ].filter((p) => p.list.length)
   return (
-    <div className="space-y-4">
+    <div ref={grid} className="ink-row space-y-4">
       {parts.map((p) => (
         <FieldGroup key={p.label} label={p.label} radio>
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">

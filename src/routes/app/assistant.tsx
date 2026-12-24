@@ -26,6 +26,12 @@ function AssistantPage() {
   const [more, setMore] = useState(d.more)
   const [loading, setLoading] = useState(false)
   const [reading, setReading] = useState<string | null>(null)
+  // The chat opened last stays drawn while its sheet leaves.
+  const [read, setRead] = useState({ n: 0, id: '' })
+  const openChat = (id: string) => {
+    setRead((r) => ({ n: r.n + 1, id }))
+    setReading(id)
+  }
 
   async function toggle(next: boolean) {
     setSaving(true)
@@ -136,7 +142,7 @@ function AssistantPage() {
               <ul className="-mx-2 divide-y divide-line">
                 {chats.map((c) => (
                   <li key={c.id}>
-                    <ChatListRow c={c} onOpen={() => setReading(c.id)} />
+                    <ChatListRow c={c} onOpen={() => openChat(c.id)} />
                   </li>
                 ))}
               </ul>
@@ -150,7 +156,7 @@ function AssistantPage() {
         </Card>
       </div>
 
-      {reading && <Thread id={reading} onClose={() => setReading(null)} />}
+      {read.n > 0 && <Thread key={read.n} open={!!reading} id={read.id} onClose={() => setReading(null)} />}
     </Page>
   )
 }
@@ -163,7 +169,7 @@ function ChatListRow({ c, onOpen }: { c: ChatRow; onOpen: () => void }) {
     <button type="button" className="flex w-full flex-col gap-1 rounded-14 px-2 py-3 text-left transition-colors hover:bg-page" onClick={onOpen}>
       <span className="flex w-full items-baseline justify-between gap-3">
         <span className="min-w-0 truncate text-15">{c.first || t('A question')}</span>
-        <span className="meta shrink-0">{timeAgo(c.updated_at, lang)}</span>
+        <span className="meta shrink-0" suppressHydrationWarning>{timeAgo(c.updated_at, lang)}</span>
       </span>
       <span className="flex w-full min-w-0 items-center gap-2 text-13 text-muted">
         {tags.map((x) => (
@@ -178,7 +184,7 @@ function ChatListRow({ c, onOpen }: { c: ChatRow; onOpen: () => void }) {
 }
 
 /** One chat as the buyer saw it, read-only. */
-function Thread({ id, onClose }: { id: string; onClose: () => void }) {
+function Thread({ open, id, onClose }: { open: boolean; id: string; onClose: () => void }) {
   const t = useT()
   const lang = useLang()
   const [data, setData] = useState<Awaited<ReturnType<typeof getChatThread>> | undefined>(undefined)
@@ -192,7 +198,7 @@ function Thread({ id, onClose }: { id: string; onClose: () => void }) {
     }
   }, [id])
   return (
-    <Sheet open onClose={onClose} title={t('Chat')} head={data?.chat ? <p className="text-13 text-muted">{[timeAgo(data.chat.created_at, lang), data.chat.product ?? ''].filter(Boolean).join(' · ')}</p> : undefined}>
+    <Sheet open={open} onClose={onClose} title={t('Chat')} head={data?.chat ? <p className="text-13 text-muted">{[timeAgo(data.chat.created_at, lang), data.chat.product ?? ''].filter(Boolean).join(' · ')}</p> : undefined}>
       <div className="pb-2">
         {data === undefined ? (
           <p className="text-14 text-muted">{t('Loading')}</p>

@@ -270,7 +270,7 @@ function Storefront() {
       </main>
 
       <ShopFooter shop={shop} />
-      <ShopNav shop={shop} areas={areas} products={products} services={services} count={cart.count} onShare={share} ask={assistant} />
+      <ShopNav shop={shop} areas={areas} products={products} services={services} count={cart.count} ready={cart.ready} onShare={share} ask={assistant} />
       <Toast show={copied}>{t('Link copied')}</Toast>
     </div>
   )

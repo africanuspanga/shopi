@@ -121,8 +121,8 @@ function Services() {
         </div>
       )}
 
-      {editing && (
-        <Sheet open onClose={() => setEditing(null)} title={editing === 'new' ? t('New service') : t('Edit service')}>
+      <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing === 'new' ? t('New service') : t('Edit service')}>
+        {editing && (
           <ServiceForm
             key={editing === 'new' ? 'new' : editing.id}
             service={editing === 'new' ? null : editing}
@@ -131,8 +131,8 @@ function Services() {
               setEditing(null)
             }}
           />
-        </Sheet>
-      )}
+        )}
+      </Sheet>
     </Page>
   )
 }

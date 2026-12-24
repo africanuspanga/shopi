@@ -1,14 +1,16 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, ArrowUpRight, Banknote, Bus, CalendarCheck, Clock, FileText, MapPin, Search, Smartphone, Truck, X } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { FacebookIcon, InstagramIcon, TikTokIcon, WhatsAppMark } from '#/components/brand-icons'
-import { Img, Sheet, ShopAvatar, Wordmark } from '#/components/ui'
+import { BagCount, BagHandle, HangingTag, useInk, useShuffle, useSwing } from '#/components/shop-motion'
+import { Img, Roll, Sheet, ShopAvatar, Wordmark } from '#/components/ui'
 import type { PublicProduct, PublicShop } from '#/lib/api/store'
 import { openedFrom, track } from '#/lib/analytics'
 import { lineKey, type Cart } from '#/lib/cart'
 import { OPTION_KINDS, imageOf, optionKind, optionText, priceOf, priceSpan, tzs, waLink, formatTin, type Size } from '#/lib/format'
 import { refLink } from '#/lib/host'
 import { useLang, useT, type T } from '#/lib/i18n'
+import { carryPhoto, carryTo } from '#/lib/photo-travel'
 import { hoursLine } from '#/lib/booking'
 
 type Priced = Pick<PublicProduct, 'price' | 'compare_price'> & { sizes?: Size[] | null }
@@ -82,7 +84,7 @@ export function Price({ p, size = 'sm' }: { p: { price: number; compare_price: n
   const was = !p.from && p.compare_price && p.compare_price > p.price
   return (
     <p className={`tnum flex flex-wrap items-baseline gap-x-2 ${size === 'lg' ? 'text-20 font-medium tracking-[-0.01em]' : 'text-14 font-medium'}`}>
-      <span>{p.from ? t('From {price}', { price: tzs(p.price) }) : tzs(p.price)}</span>
+      <Roll>{p.from ? t('From {price}', { price: tzs(p.price) }) : tzs(p.price)}</Roll>
       {was && <span className={`font-normal text-muted line-through ${size === 'lg' ? 'text-15' : 'text-13'}`}>{tzs(p.compare_price!)}</span>}
     </p>
   )
@@ -102,7 +104,7 @@ export function OptionChip({
   disabled?: boolean
   /** Sold out but still choosable, so the buyer can ask to hear when it's back. */
   soldOut?: boolean
-  onClick: () => void
+  onClick: (chip: HTMLElement) => void
   className?: string
 }) {
   return (
@@ -111,12 +113,23 @@ export function OptionChip({
       disabled={disabled}
       aria-pressed={selected}
       data-soldout={soldOut || undefined}
-      onClick={onClick}
+      onClick={(e) => onClick(e.currentTarget)}
       className={`chip tnum h-11 min-w-14 justify-center text-14 ${option.image ? 'pr-4 pl-1.5' : 'px-4'} ${className}`}
     >
       {option.image && <Img size="thumb" k={option.image} alt="" className="h-8 w-8 rounded-full" />}
       {option.label}
     </button>
+  )
+}
+
+/** A row of option chips: the ink slides from the one that was chosen to the one tapped. */
+export function OptionRow({ chosen, className = '', children }: { chosen: string | null; className?: string; children: ReactNode }) {
+  const row = useRef<HTMLDivElement>(null)
+  useInk(row, chosen)
+  return (
+    <div ref={row} className={`ink-row flex flex-wrap gap-2 ${className}`}>
+      {children}
+    </div>
   )
 }
 
@@ -157,10 +170,20 @@ export function ProductCard({
   const second = p.images[1]
   // The second photo loads only once a mouse arrives, so phones never spend data on it.
   const [peek, setPeek] = useState(false)
+  const photo = useRef<HTMLDivElement>(null)
+  const at = p.slug ?? p.id
   return (
     <div className="group relative" onPointerEnter={(e) => e.pointerType === 'mouse' && setPeek(true)}>
-      <Link to="/$shop/$product" params={{ shop: shopSlug, product: p.slug ?? p.id }} onClick={onOpen} className="block rounded-16 focus-visible:outline-offset-4">
-        <div className="relative aspect-[4/5] overflow-hidden rounded-16 bg-well">
+      <Link
+        to="/$shop/$product"
+        params={{ shop: shopSlug, product: at }}
+        onClick={() => {
+          carryPhoto(photo.current, p.id, at)
+          onOpen?.()
+        }}
+        className="block rounded-16 focus-visible:outline-offset-4"
+      >
+        <div ref={photo} data-card={p.id} className="photo-press relative aspect-[4/5] overflow-hidden rounded-16 bg-well">
           <Img
             k={p.images[0]}
             alt={p.name}
@@ -169,9 +192,15 @@ export function ProductCard({
             className={`absolute inset-0 h-full w-full transition-opacity duration-500 ease-out ${second && peek ? 'group-hover:opacity-0' : ''} ${soldOut ? 'opacity-50' : ''}`}
           />
           {second && peek && <Img k={second} sizes={sizes} alt="" className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-500 ease-out group-hover:opacity-100" />}
-          <div className="absolute top-2.5 left-2.5 flex gap-1.5">
-            {soldOut ? <Tag>{t('Sold out')}</Tag> : onSale(p) ? <Tag hot>−{discount(p)}%</Tag> : null}
-          </div>
+          {soldOut ? (
+            <HangingTag>
+              <Tag>{t('Sold out')}</Tag>
+            </HangingTag>
+          ) : onSale(p) ? (
+            <HangingTag>
+              <Tag hot>−{discount(p)}%</Tag>
+            </HangingTag>
+          ) : null}
         </div>
         <div className="mt-3 px-0.5">
           <p className="line-clamp-1 text-14 leading-5">{p.name}</p>
@@ -187,7 +216,10 @@ export function ProductCard({
           <button
             type="button"
             aria-label={t('Buy {name}', { name: p.name })}
-            onClick={() => onBuy(p)}
+            onClick={() => {
+              carryPhoto(photo.current, p.id, 'checkout')
+              onBuy(p)
+            }}
             className="btn btn-shop btn-sm pointer-events-auto absolute right-2.5 bottom-2.5 h-9 px-4 text-white shadow-[0_0_0_2px_rgb(255_255_255/0.85),0_6px_16px_-6px_rgb(10_10_10/0.35)]"
           >
             {t('Buy')}
@@ -199,17 +231,19 @@ export function ProductCard({
 }
 
 /** Buying from a card a product with options: choose one, then Buy puts it in the bag and opens checkout. */
-export function QuickAddSheet({ shopSlug, p, onClose, onAdd }: { shopSlug: string; p: PublicProduct | null; onClose: () => void; onAdd: (size: string | null) => void }) {
+export function QuickAddSheet({ shopSlug, p, open, onClose, onAdd }: { shopSlug: string; p: PublicProduct; open: boolean; onClose: () => void; onAdd: (size: string | null) => void }) {
   const t = useT()
   const [size, setSize] = useState<string | null>(null)
-  if (!p) return null
+  const photo = useRef<HTMLDivElement>(null)
   const chosen = p.sizes?.find((s) => s.label === size)
   const low = chosen?.stock != null && chosen.stock > 0 && chosen.stock <= 3
   const kind = OPTION_KINDS[optionKind(p.option_name)]
   return (
-    <Sheet open onClose={onClose} title={t(kind.choose)}>
+    <Sheet open={open} onClose={onClose} title={t(kind.choose)}>
       <div className="flex gap-4">
-        <Img k={imageOf(p, chosen?.label)} size="thumb" alt={p.name} className="h-[100px] w-20 shrink-0 rounded-12" />
+        <div ref={photo} className="h-[100px] w-20 shrink-0 overflow-hidden rounded-12">
+          <Img k={imageOf(p, chosen?.label)} size="thumb" alt={p.name} className="h-full w-full" />
+        </div>
         <div className="min-w-0 py-1">
           <p className="truncate text-15 font-medium">{p.name}</p>
           <div className="mt-1">
@@ -226,14 +260,22 @@ export function QuickAddSheet({ shopSlug, p, onClose, onAdd }: { shopSlug: strin
             <p className="text-14 font-medium">{chosen ? optionText(t, p.option_name, chosen.label) : t(kind.choose)}</p>
             {low && <p className="text-13 text-moto-ink">{t('Only {n} left', { n: chosen!.stock! })}</p>}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <OptionRow chosen={size}>
             {p.sizes.map((s) => (
               <OptionChip key={s.label} option={s} disabled={s.stock === 0} selected={size === s.label} onClick={() => setSize(s.label)} />
             ))}
-          </div>
+          </OptionRow>
         </div>
       )}
-      <button type="button" className="btn btn-shop btn-lg mt-6 w-full" disabled={!!p.sizes && !chosen} onClick={() => onAdd(chosen?.label ?? null)}>
+      <button
+        type="button"
+        className="btn btn-shop btn-lg mt-6 w-full"
+        disabled={!!p.sizes && !chosen}
+        onClick={() => {
+          carryPhoto(photo.current, p.id, 'checkout')
+          onAdd(chosen?.label ?? null)
+        }}
+      >
         {t('Buy')}
       </button>
     </Sheet>
@@ -246,18 +288,25 @@ export function QuickAddSheet({ shopSlug, p, onClose, onAdd }: { shopSlug: strin
  */
 function useQuickBuy(shop: Pick<PublicShop, 'id' | 'slug'>, cart: Cart) {
   const navigate = useNavigate()
-  const [quick, setQuick] = useState<PublicProduct | null>(null)
+  // The product stays while the sheet leaves; each opening starts with nothing chosen.
+  const [quick, setQuick] = useState<{ p: PublicProduct; n: number } | null>(null)
+  const [choosing, setChoosing] = useState(false)
 
   function buy(p: PublicProduct, size: string | null) {
     cart.add(lineKey(p.id, size))
     track('add_to_cart', { shopId: shop.id, productId: p.id, detail: 'quick' })
-    setQuick(null)
+    setChoosing(false)
+    carryTo(lineKey(p.id, size))
     navigate({ to: '/$shop/checkout', params: { shop: shop.slug } })
   }
 
   return {
-    open: (p: PublicProduct) => (p.sizes ? setQuick(p) : buy(p, null)),
-    ui: <QuickAddSheet key={quick?.id ?? 'none'} shopSlug={shop.slug} p={quick} onClose={() => setQuick(null)} onAdd={(size) => quick && buy(quick, size)} />,
+    open: (p: PublicProduct) => {
+      if (!p.sizes) return buy(p, null)
+      setQuick((q) => ({ p, n: (q?.n ?? 0) + 1 }))
+      setChoosing(true)
+    },
+    ui: quick && <QuickAddSheet key={quick.n} shopSlug={shop.slug} p={quick.p} open={choosing} onClose={() => setChoosing(false)} onAdd={(size) => buy(quick.p, size)} />,
   }
 }
 
@@ -267,11 +316,15 @@ function useQuickBuy(shop: Pick<PublicShop, 'id' | 'slug'>, cart: Cart) {
  */
 export function ProductGrid({ shop, products, cart, eager = 4 }: { shop: Pick<PublicShop, 'id' | 'slug'>; products: PublicProduct[]; cart: Cart; eager?: number }) {
   const quick = useQuickBuy(shop, cart)
+  const grid = useRef<HTMLDivElement>(null)
+  useShuffle(grid, products.map((p) => p.id).join())
   return (
     <>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-8 pt-5 md:grid-cols-3 md:gap-x-6 md:gap-y-12 md:pt-8 lg:grid-cols-4">
+      <div ref={grid} className="relative grid grid-cols-2 gap-x-3 gap-y-8 pt-5 md:grid-cols-3 md:gap-x-6 md:gap-y-12 md:pt-8 lg:grid-cols-4">
         {products.map((p, i) => (
-          <ProductCard key={p.id} shopSlug={shop.slug} p={p} eager={i < eager} onBuy={quick.open} />
+          <div key={p.id} data-id={p.id}>
+            <ProductCard shopSlug={shop.slug} p={p} eager={i < eager} onBuy={quick.open} />
+          </div>
         ))}
       </div>
       {quick.ui}
@@ -295,12 +348,14 @@ export function pickedProducts(picks: string[], products: PublicProduct[]) {
 export function TopPicks({ shop, products, cart }: { shop: Pick<PublicShop, 'id' | 'slug'>; products: PublicProduct[]; cart: Cart }) {
   const t = useT()
   const quick = useQuickBuy(shop, cart)
+  const row = useRef<HTMLDivElement>(null)
+  useSwing(row)
   return (
     <section aria-labelledby="top-picks" className="pb-8 md:pb-14">
       <h2 id="top-picks" className="title text-20 md:text-24">
         {t('Top picks')}
       </h2>
-      <div className="hide-scroll -mx-4 mt-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 md:mx-0 md:mt-6 md:grid md:grid-cols-4 md:gap-6 md:overflow-visible md:px-0">
+      <div ref={row} className="hide-scroll -mx-4 mt-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 md:mx-0 md:mt-6 md:grid md:grid-cols-4 md:gap-6 md:overflow-visible md:px-0">
         {products.map((p, i) => (
           <div key={p.id} className="w-[68%] max-w-[300px] shrink-0 snap-start md:w-auto md:max-w-none">
             <ProductCard
@@ -326,13 +381,13 @@ export function BagButton({ shopSlug, count }: { shopSlug: string; count: number
     <Link
       to="/$shop/checkout"
       params={{ shop: shopSlug }}
+      data-bag
       aria-label={t(count === 1 ? 'Bag, {n} item' : 'Bag, {n} items', { n: count })}
       className="flex h-10 shrink-0 items-center gap-2 rounded-full bg-card pr-1 pl-4 text-14 font-medium shadow-[inset_0_0_0_1px_var(--color-line-strong)] transition-colors hover:bg-well"
     >
+      <BagHandle />
       {t('Bag')}
-      <span className={`tnum flex h-8 min-w-8 items-center justify-center rounded-full px-2 text-13 transition-colors ${count ? 'bg-moto text-on-moto' : 'bg-ink text-white'}`}>
-        {count}
-      </span>
+      <BagCount n={count} />
     </Link>
   )
 }
@@ -582,7 +637,7 @@ export function ShopTopBar({
 }) {
   const t = useT()
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-card pt-[env(safe-area-inset-top)] md:bg-card/90 md:backdrop-blur-md">
+    <header data-shop-bar className="sticky top-0 z-30 border-b border-line bg-card pt-[env(safe-area-inset-top)] md:bg-card/90 md:backdrop-blur-md">
       <div className="mx-auto flex h-[72px] max-w-[1280px] items-center gap-3 px-4 md:h-16 md:px-10">
         {back && (
           <button type="button" aria-label={t('Back')} className="icon-btn md:hidden" onClick={() => (window.history.length > 1 ? window.history.back() : window.location.assign(`/${shop.slug}`))}>
@@ -598,11 +653,13 @@ export function ShopTopBar({
           <Link
             to="/$shop/checkout"
             params={{ shop: shop.slug }}
+            data-bag
             aria-label={t(bagCount === 1 ? 'Bag, {n} item' : 'Bag, {n} items', { n: bagCount })}
             className="flex h-10 shrink-0 items-center gap-2 rounded-full bg-card pr-1 pl-3.5 text-14 font-medium shadow-[inset_0_0_0_1px_var(--color-line-strong)] md:hidden"
           >
+            <BagHandle />
             {t('Bag')}
-            <span className={`tnum flex h-8 min-w-8 items-center justify-center rounded-full px-2 text-13 transition-colors ${bagCount ? 'bg-moto text-on-moto' : 'bg-ink text-white'}`}>{bagCount}</span>
+            <BagCount n={bagCount} />
           </Link>
         )}
       </div>

@@ -1,5 +1,6 @@
 import { Check, Loader2, X } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Shutter, assembleQr } from '#/components/app-motion'
 import { QrCode, qrUrl } from '#/components/qr'
 import { ErrorText, Field, Sheet, ShopAvatar } from '#/components/ui'
 import { changeShopLink, checkShopLink } from '#/lib/api/merchant'
@@ -144,6 +145,8 @@ export function ShopLinkCard({
   note,
   onQr,
   wide = false,
+  build,
+  shutter = false,
   children,
   className = '',
 }: {
@@ -156,24 +159,34 @@ export function ShopLinkCard({
   onQr?: () => void
   /** A card as wide as the page (Home, from `xl`): the sign at the left, the code, the note and the buttons at the right. */
   wide?: boolean
+  /** The code puts itself together so many ms after the card appears (once); undefined: it is simply there. */
+  build?: number
+  /** The shop opens ("Your shop is live"): its shutter is down over the card and rolls up, once. */
+  shutter?: boolean
   children: ReactNode
   className?: string
 }) {
   const t = useT()
+  const card = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (build != null) card.current?.querySelectorAll<HTMLElement>('[data-qr]').forEach((tile) => assembleQr(tile, build))
+  }, [build])
   const code = <QrCode text={qrUrl(shop.slug)} label={t('QR code for {shop}', { shop: shop.name })} className="size-full rounded-8" />
-  const tile = 'size-14 shrink-0 rounded-12 bg-white p-1'
+  const tile = 'relative size-14 shrink-0 rounded-12 bg-white p-1'
   const qr = (show: string) =>
     onQr ? (
-      <button type="button" className={`${tile} ${show} transition-transform active:scale-[0.97]`} aria-label={t('QR code')} onClick={onQr}>
+      <button type="button" data-qr className={`${tile} ${show} transition-transform active:scale-[0.97]`} aria-label={t('QR code')} onClick={onQr}>
         {code}
       </button>
     ) : (
-      <span className={`${tile} ${show}`}>{code}</span>
+      <span data-qr className={`${tile} ${show}`}>
+        {code}
+      </span>
     )
   return (
     // On ink the focus ring is white (the app's is ink). The wide layout starts where the page beside the sidebar has
     // room for two columns; under that the card stacks, as on a phone.
-    <section className={`rounded-20 bg-ink p-6 text-white md:p-7 [&_:focus-visible]:outline-white ${wide ? 'xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,440px)] xl:gap-x-12' : ''} ${className}`}>
+    <section ref={card} className={`relative rounded-20 bg-ink p-6 text-white md:p-7 [&_:focus-visible]:outline-white ${wide ? 'xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,440px)] xl:gap-x-12' : ''} ${className}`}>
       <div className="min-w-0">
         <div className="flex min-h-6 items-center justify-between gap-3">
           <p className="flex shrink-0 items-center gap-2.5 text-13 whitespace-nowrap text-white/70">
@@ -198,6 +211,7 @@ export function ShopLinkCard({
         {note}
         <div className={`mt-6 ${wide ? 'xl:w-full' : ''}`}>{children}</div>
       </div>
+      {shutter && <Shutter id={shop.slug} name={shop.name} />}
     </section>
   )
 }

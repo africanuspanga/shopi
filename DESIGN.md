@@ -219,15 +219,30 @@ green. Never make a green button. Quiet icon rows may use the one-colour `WhatsA
   this later", Home's "See all"); a small round X on a photo sits in a 44 px button.
 
 ### Motion
-One easing, `--ease-out` (`cubic-bezier(0.22, 1, 0.36, 1)`): 120 to 180ms for feedback, 300 to 500ms for entrances.
-Hover colours in `styles.css` sit inside `@media (hover: hover)` (Tailwind's `hover:` already does this): on a phone a tap
-would leave the button stuck in its hover colour. Keep new hover rules there too.
-Entrances (`.rise`, `.rise-2`, `.rise-3`) on content that can be on the first page a visitor opens go through `useEntrance()`
-(`ui.tsx`), never a bare class: the server-drawn first page shows at once, and screens opened after a move inside the app
-rise. A fade on the first page hides it until the phone has run the scripts (the shop's bio waited 1.3 s on a slow phone,
-and the shop page's LCP was 4.4 s). Things that appear after an action (toasts, the save bar) keep the plain class.
-Animate only colour, opacity and transform. No looping animation except spinners while uploading.
-Presses scale to about 0.97. Respect `prefers-reduced-motion`.
+**Things move like things in a shop** (the founder, 24 Dec 2026: "so the motions dont look ai made"): a bag has weight and
+swings from its handle, a tag hangs on a string, a receipt feeds out and tears, a stamp hits paper, a duka's shutter rolls
+up, a till's wheels turn, and the logo's orange dot lands. A new movement comes from that world or it isn't made: no
+generic fade-ups on scroll, no glow, no floating, no parallax.
+- **It answers something that happened** (a tap, an order, a payment, a figure that changed), once, and then it is still.
+  Nothing loops, except while something is really being waited for (an upload, a form being sent).
+- **It never holds anybody up:** a tap or a save doesn't wait for a movement, and the next tap takes over from it.
+- **It never covers or moves words that are being read.** The "Paid" mark keeps its own room: text runs around it.
+- **Same event, same movement:** a figure that changed rolls (`Money`, `Roll`), a payment that is in is stamped (`Stamp`),
+  a choice slides (`Chips`, `useInk`), a photo travels to where it goes (`lib/photo-travel.ts`), a sheet has weight
+  (`Sheet`). Use these; don't write a second version.
+- **Easings:** `--ease-out` (`cubic-bezier(0.22, 1, 0.36, 1)`) for colour and for leaving; three springs for things with
+  weight: `--ease-snap` (0.31 s, feedback), `--ease-land` (0.55 s, something set down), `--ease-swing` (1.8 s, something
+  hanging). The same three are `SPRING` in `src/lib/motion.ts`. Never `ease-in-out` on everything.
+- **In code:** `play()` in `src/lib/motion.ts` for a movement set off by code (it does nothing under reduced motion and
+  leaves nothing on the element); styles in `src/motion/` (`shared.css`, `landing.css`, `app.css`, `shop.css`). Animate only
+  colour, opacity, transform and clip-path. With `prefers-reduced-motion` everything is simply where it ends up (`calm()`).
+- Colours are the tokens; on a shop's pages a movement wears that shop's colour.
+- **Hover** colours in `styles.css` sit inside `@media (hover: hover)` (Tailwind's `hover:` already does this): on a phone a
+  tap would leave the button stuck in its hover colour. Presses scale to about 0.97.
+- **The first page shows at once.** Entrances (`.rise`, `.rise-2`, `.rise-3`) on content that can be on the first page a
+  visitor opens go through `useEntrance()` (`ui.tsx`), never a bare class: a fade there hides it until the phone has run
+  the scripts (the shop's bio waited 1.3 s on a slow phone, and the shop page's LCP was 4.4 s).
+- The top bars, the landing's capsule and the AI assistant have no movement of their own, on purpose.
 
 ### Forms
 A form says what is missing **on the box itself, every box at once** (`error` on `Field` and `FieldGroup`), then

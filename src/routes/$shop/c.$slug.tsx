@@ -143,7 +143,7 @@ function CollectionPage() {
       </main>
 
       <ShopFooter shop={shop} />
-      <ShopNav shop={shop} areas={areas} products={products} count={cart.count} onShare={share} away ask={assistant} />
+      <ShopNav shop={shop} areas={areas} products={products} count={cart.count} ready={cart.ready} onShare={share} away ask={assistant} />
       <Toast show={copied}>{t('Link copied')}</Toast>
     </div>
   )

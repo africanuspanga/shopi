@@ -2,12 +2,15 @@ import { Link, createFileRoute, notFound, useRouter } from '@tanstack/react-rout
 import { ArrowUpRight, Bike, ChevronRight, FileText, MapPin, Phone, ShoppingBag } from 'lucide-react'
 import { useState } from 'react'
 import { WhatsAppMark } from '#/components/brand-icons'
+import { Trip } from '#/components/order-trip'
+import { Stamp } from '#/components/shop-motion'
 import { CardHead, CheckRow, Img, Page, StatusPill, TopBar } from '#/components/ui'
 import { getOrder, setOrderStatus } from '#/lib/api/merchant'
 import { localPhone, optionText, timeAgo, tzs, waLink, type OrderStatus, PAYMENT_LABEL } from '#/lib/format'
 import { useLang, useT } from '#/lib/i18n'
 import { ROUGH_M, distance, pinLink } from '#/lib/location'
 import type { PaymentCheck } from '#/lib/payment-sms'
+import { useChange } from '#/lib/motion'
 import { useOrigin } from '#/lib/share'
 
 export const Route = createFileRoute('/app/orders/$id')({
@@ -90,20 +93,32 @@ function OrderDetail() {
     cancelled: { title: t('Cancelled'), body: t('This order was cancelled. Stock from confirmed orders went back to your products.'), actions: [] },
   }
   const step = next[o.status]
+  // Confirming a payment stamps the order (the buyer's page gets the same stamp); opened again, it was stamped before.
+  const [stamped, setStamped] = useState<number | null>(null)
+  useChange(paid, (now) => setStamped(now ? 60 : null))
 
   return (
     <Page nav wide>
       <TopBar
         back="/app/orders"
         title={<span className="code tracking-normal">#{o.code}</span>}
-        sub={`${timeAgo(o.created_at, lang)} · ${t(o.items === 1 ? '{n} item' : '{n} items', { n: o.items })} · ${tzs(o.total)}`}
+        sub={<span suppressHydrationWarning>{`${timeAgo(o.created_at, lang)} · ${t(o.items === 1 ? '{n} item' : '{n} items', { n: o.items })} · ${tzs(o.total)}`}</span>}
         right={<StatusPill status={o.status} />}
       />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6">
         {/* Next step and the buyer: first on a phone, on the right on desktop */}
         <div className="space-y-4 lg:sticky lg:top-8 lg:order-2">
-          <section className={`card p-6 ${o.status === 'payment_claimed' ? 'shadow-[inset_0_3px_0_var(--color-moto)]' : ''}`}>
+          <section className={`card relative p-6 ${o.status === 'payment_claimed' ? 'shadow-[inset_0_3px_0_var(--color-moto)]' : ''}`}>
+            {paid && (
+              <>
+                <Stamp key={stamped ?? 0} hit={stamped}>
+                  {t('Paid')}
+                </Stamp>
+                {/* The words run around the stamp, never under it. */}
+                <span className="float-right h-10 w-26 md:h-12" aria-hidden />
+              </>
+            )}
             <CardHead icon={o.status === 'payment_claimed' && <span className="signal" />} title={step.title} />
             <p className="mt-2 text-14 leading-relaxed text-muted">{step.body}</p>
             {o.status === 'payment_claimed' && check && (
@@ -126,6 +141,7 @@ function OrderDetail() {
                 </CheckRow>
               </ul>
             )}
+            {!manual && (o.status === 'confirmed' || o.status === 'dispatched' || o.status === 'delivered') && <Trip key={o.id} stop={o.status} />}
             {step.actions.length > 0 && (
               <div className="mt-5 space-y-2">
                 {step.actions.map((a) => (

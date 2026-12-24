@@ -1,12 +1,13 @@
 import { Link, Outlet, createFileRoute, redirect, useLocation, useRouter } from '@tanstack/react-router'
 import { ArrowUpRight, BookUser, CalendarDays, CalendarPlus, ChartColumn, FilePlus2, FileSpreadsheet, FileText, House, Layers, Package, PenLine, Plus, ReceiptText, Scissors, ShoppingBag, Store, TicketPercent, UserRound, type LucideIcon } from 'lucide-react'
-import { FloatingNav, NavCenter, NavTab } from '#/components/floating-nav'
-import { Sheet, ShopAvatar, Wordmark } from '#/components/ui'
+import { FloatingNav, NavCenter, NavDot, NavTab } from '#/components/floating-nav'
+import { Roll, Sheet, ShopAvatar, Wordmark } from '#/components/ui'
+import { land } from '#/lib/motion'
 import { getNavCounts } from '#/lib/api/merchant'
 import { useT } from '#/lib/i18n'
 import { InstallRow } from '#/components/phone-app'
 import { catchInstallPrompt } from '#/lib/push'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { allows, areaOfPath, landing } from '#/lib/staff'
 
 export const Route = createFileRoute('/app')({
@@ -72,6 +73,9 @@ function AppLayout() {
   const router = useRouter()
   // Chrome offers to install Shopi once per visit: keep the offer for the Install buttons (components/phone-app.tsx).
   useEffect(() => catchInstallPrompt(), [])
+  useEffect(() => {
+    opened = performance.now()
+  }, [])
   // A notification for a new order or payment refreshes what the open app shows (public/sw.js posts the message).
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return
@@ -90,12 +94,27 @@ function AppLayout() {
   )
 }
 
+/** The sidebar's orange count: it lands when it first has something to say, and rolls as the number changes. */
+function SideCount({ n }: { n: number }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  // Drawn only when there is something to count, so when it comes after the page has settled it is news.
+  useEffect(() => {
+    if (performance.now() - opened > 2500) land(ref.current, null, 18)
+  }, [])
+  return (
+    <span ref={ref} className="tnum ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-moto px-1.5 text-12 font-medium text-ink">
+      <Roll>{n}</Roll>
+    </span>
+  )
+}
+/** When the seller app was opened: what stands there then is not news. */
+let opened = Infinity
+
 /** Orders that need the seller: an orange count for payments to check, a quiet one for orders to send. */
 function OrdersBadge({ dot = false }: { dot?: boolean }) {
   const { toCheck, toSend } = Route.useLoaderData()
-  if (dot) return toCheck > 0 ? <span className="absolute -top-1 -right-1.5 h-2.5 w-2.5 rounded-full bg-moto ring-2 ring-ink" /> : null
-  if (toCheck > 0)
-    return <span className="tnum ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-moto px-1.5 text-12 font-medium text-ink">{toCheck}</span>
+  if (dot) return <NavDot n={toCheck} />
+  if (toCheck > 0) return <SideCount n={toCheck} />
   if (toSend > 0) return <span className="tnum ml-auto text-13 text-muted">{toSend}</span>
   return null
 }
@@ -103,9 +122,8 @@ function OrdersBadge({ dot = false }: { dot?: boolean }) {
 /** Bookings waiting for the business to confirm (it chose to confirm each one): the same orange count as payments. */
 function BookingsBadge({ dot = false }: { dot?: boolean }) {
   const { toConfirm, today } = Route.useLoaderData()
-  if (dot) return toConfirm > 0 ? <span className="absolute -top-1 -right-1.5 h-2.5 w-2.5 rounded-full bg-moto ring-2 ring-ink" /> : null
-  if (toConfirm > 0)
-    return <span className="tnum ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-moto px-1.5 text-12 font-medium text-ink">{toConfirm}</span>
+  if (dot) return <NavDot n={toConfirm} />
+  if (toConfirm > 0) return <SideCount n={toConfirm} />
   if (today > 0) return <span className="tnum ml-auto text-13 text-muted">{today}</span>
   return null
 }
@@ -113,9 +131,8 @@ function BookingsBadge({ dot = false }: { dot?: boolean }) {
 /** Payment SMS sent from invoice links, waiting for the business: the same orange count as an order's payment. */
 function InvoicesBadge({ dot = false }: { dot?: boolean }) {
   const { invoiceChecks } = Route.useLoaderData()
-  if (dot) return invoiceChecks > 0 ? <span className="absolute -top-1 -right-1.5 h-2.5 w-2.5 rounded-full bg-moto ring-2 ring-ink" /> : null
-  if (invoiceChecks > 0)
-    return <span className="tnum ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-moto px-1.5 text-12 font-medium text-ink">{invoiceChecks}</span>
+  if (dot) return <NavDot n={invoiceChecks} />
+  if (invoiceChecks > 0) return <SideCount n={invoiceChecks} />
   return null
 }
 
@@ -226,6 +243,12 @@ function Sidebar() {
 function BottomNav() {
   const t = useT()
   const [adding, setAdding] = useState(false)
+  // The + itself: it becomes the close of the sheet it opens (`from` on Sheet).
+  const [plus, setPlus] = useState<HTMLElement | null>(null)
+  const add = (e: MouseEvent<HTMLElement>) => {
+    setPlus(e.currentTarget)
+    setAdding(true)
+  }
   const [home, orders, products, shopTab] = useTabs()
   const canOpen = useCanOpen()
   const path = useLocation({ select: (l) => l.pathname })
@@ -268,18 +291,18 @@ function BottomNav() {
       {left.length + right.length === 4 ? (
         <>
           {left.map(tab)}
-          <NavCenter onClick={() => setAdding(true)} icon={Plus} label={t('Add')} />
+          <NavCenter onClick={add} icon={Plus} label={t('Add')} />
           {right.map(tab)}
         </>
       ) : (
         <>
           {[...left, ...right].slice(0, -1).map(tab)}
-          <NavCenter onClick={() => setAdding(true)} icon={Plus} label={t('Add')} />
+          <NavCenter onClick={add} icon={Plus} label={t('Add')} />
           {tab(shopTab)}
         </>
       )}
     </FloatingNav>
-      <Sheet open={adding} onClose={() => setAdding(false)} title={t('Add')}>
+      <Sheet open={adding} onClose={() => setAdding(false)} title={t('Add')} from={plus}>
         <div className="grid gap-2">
           {[
             ...(bills

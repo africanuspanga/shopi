@@ -179,7 +179,7 @@ function Booking({ b }: { b: MyBooking }) {
               <span className="block text-13 leading-5 text-muted">{t('It is the only way back to this booking. Anyone with it can change it.')}</span>
             </span>
             <span className="flex shrink-0 items-center gap-1.5 text-14 font-medium">
-              {copied ? <Check size={16} strokeWidth={2.25} className="text-ok" /> : <Copy size={16} strokeWidth={1.75} />}
+              {copied ? <Check size={16} strokeWidth={2.25} className="tick text-ok" /> : <Copy size={16} strokeWidth={1.75} />}
               {copied ? t('Copied') : 'Copy'}
             </span>
           </button>

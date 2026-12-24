@@ -519,7 +519,7 @@ function Booking({ b, shop, onClose }: { b: DiaryBooking; shop: DiaryShop; onClo
             <span className="code block truncate text-13">shopi.tz/bk/{b.code}</span>
           </span>
           <span className="flex shrink-0 items-center gap-1.5 text-14 font-medium">
-            {copied ? <Check size={16} strokeWidth={2.25} className="text-ok" /> : <Copy size={16} strokeWidth={1.75} />}
+            {copied ? <Check size={16} strokeWidth={2.25} className="tick text-ok" /> : <Copy size={16} strokeWidth={1.75} />}
             {copied ? t('Copied') : 'Copy'}
           </span>
         </button>

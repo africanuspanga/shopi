@@ -1,8 +1,10 @@
 import { createFileRoute, notFound, useRouter } from '@tanstack/react-router'
 import { Check, ImageDown, MapPin, Printer, Share2 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { WhatsAppMark } from '#/components/brand-icons'
 import { MadeWithShopi, ShopTopBar } from '#/components/shop'
+import { feed, strike, useJustPlaced, useProgress } from '#/components/order-motion'
+import { Stamp } from '#/components/shop-motion'
 import { WhatsAppHelp, useWhatsApp } from '#/components/whatsapp'
 import { CardHead, CopyRow, ErrorText, Img, useEntrance } from '#/components/ui'
 import { getTrackedOrder, submitPaymentSms } from '#/lib/api/store'
@@ -91,6 +93,26 @@ function Track() {
   })
   const payLine = lipa ? t('Mobile money · Lipa Namba') : t('Cash on delivery')
   const [saving, setSaving] = useState(false)
+
+  // An order placed a moment ago comes out as paper; a step reached since this phone last looked is stamped. Once.
+  const fresh = useJustPlaced(o.code)
+  const card = useRef<HTMLElement>(null)
+  const column = useRef<HTMLDivElement>(null)
+  const slot = useRef<HTMLDivElement>(null)
+  const out = useRef(0)
+  const [stamp, setStamp] = useState<{ hit: number | null } | null>(null)
+  useLayoutEffect(() => {
+    if (!fresh) return
+    out.current = feed(card.current, { under: column.current })
+    feed(slot.current?.firstElementChild as HTMLElement, { slot: slot.current })
+  }, [fresh])
+  useProgress(o.code, done, fresh, (before) => {
+    const last = strike(card.current, before, done, out.current + 160)
+    out.current = 0
+    // The one big moment: the money is in (for cash on delivery, when it is delivered).
+    if (paid && (!lipa || before < 2)) setStamp({ hit: last + 120 })
+  })
+  useEffect(() => setStamp((s) => (paid ? (s ?? { hit: null }) : null)), [paid])
   const receiptImage = () =>
     drawReceipt({
       shop: o.shop.name,
@@ -174,20 +196,28 @@ function Track() {
       </div>
 
       <main className="mx-auto max-w-[1080px] px-4 pb-16 md:grid md:grid-cols-[minmax(0,1fr)_380px] md:items-start md:gap-10 md:px-10 print:block">
-        <div className="min-w-0 space-y-4 print:hidden">
-          <section className={`${rise} card p-6 md:p-8`}>
-            <p className="meta">
+        <div ref={column} className="min-w-0 space-y-4 print:hidden">
+          <section ref={card} className={`${fresh ? '' : rise} card relative p-6 md:p-8`}>
+            {stamp && (
+              <Stamp hit={stamp.hit}>
+                {t('Paid')}
+              </Stamp>
+            )}
+            {/* The line ends before the stamp: "dakika 5 zilizopita" ran under it. */}
+            <p className={`meta ${paid ? 'pr-24' : ''}`} suppressHydrationWarning>
               {t('Order')} <span className="code text-ink">#{o.code}</span> · {timeAgo(o.created_at, lang)}
             </p>
             <h1 className="title mt-3 text-28 md:text-40">{head[o.status].title}</h1>
             <p className="mt-2 max-w-[52ch] text-15 leading-relaxed text-ink-2">{head[o.status].sub}</p>
             {o.status !== 'cancelled' && (
-              <ol className="mt-8 grid grid-cols-4 gap-1.5" aria-label={t('Order progress')}>
+              <ol className="mt-8 grid grid-cols-[repeat(4,minmax(min-content,1fr))] gap-1.5 [overflow-wrap:normal]" aria-label={t('Order progress')}>
                 {steps.map((label, i) => {
                   const state = i < done ? 'done' : i === done ? 'now' : 'next'
                   return (
                     <li key={i} aria-current={state === 'now' ? 'step' : undefined}>
-                      <div className={`h-1.5 rounded-full ${state === 'done' ? 'bg-ink' : state === 'now' ? 'bg-moto' : 'bg-raised'}`} />
+                      <div className="rounded-full bg-raised">
+                        <div data-bar className={`h-1.5 rounded-full ${state === 'done' ? 'bg-ink' : state === 'now' ? 'bg-moto' : 'bg-raised'}`} />
+                      </div>
                       <p className={`mt-2.5 flex items-center gap-1 text-12 leading-4 md:text-13 ${state === 'next' ? 'text-muted' : 'font-medium text-ink'}`}>
                         {/* On phones the ink bar already says "done"; the check would push "Confirmed" onto two lines. */}
                         {state === 'done' && <Check size={14} strokeWidth={2.25} className="hidden shrink-0 md:block" />}
@@ -201,7 +231,7 @@ function Track() {
           </section>
 
           {needsPayment && (
-            <section className={`${rise2} card p-6 md:p-8`}>
+            <section className={`${fresh ? '' : rise2} card p-6 md:p-8`}>
               <Step n={1} title={t('Pay by mobile money')} />
               <div className="mt-5 divide-y divide-line rounded-16 bg-page px-5">
                 <CopyRow
@@ -267,7 +297,8 @@ function Track() {
                 href={waLink(o.shop.whatsapp, orderText)}
                 target="_blank"
                 rel="noreferrer"
-                className={`btn w-full ${needsPayment ? 'btn-ghost' : 'btn-lg'}`}
+                // A long shop name takes a second line; it never runs out of the button.
+                className={`btn h-auto w-full py-3 text-center leading-5 whitespace-normal [&>svg]:shrink-0 ${needsPayment ? 'btn-ghost min-h-12' : 'btn-lg min-h-14'}`}
                 onClick={chat.onClick}
               >
                 <WhatsAppMark size={20} /> {t('Message {shop} on WhatsApp', { shop: o.shop.name })}
@@ -277,68 +308,70 @@ function Track() {
           )}
         </div>
 
-        <aside className={`${rise2} mt-8 md:sticky md:top-6 md:mt-0 print:mx-auto print:mt-0 print:max-w-[420px]`}>
-          <div className="receipt px-5 pt-5 pb-6">
-            <div className="flex items-baseline justify-between">
-              <p className="text-15 font-semibold">{receiptTitle}</p>
-              <p className="code text-13 text-muted">#{o.code}</p>
-            </div>
-            <p className="meta mt-1 text-muted">{when}</p>
-            <div className="mt-4 space-y-3">
-              {o.lines.map((l, i) => (
-                <div key={i} className="flex items-center gap-3">
-                  <Img size="thumb" k={l.image} alt={l.name} className="h-14 w-12 shrink-0 rounded-8" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-14">{l.name}</p>
-                    <p className="text-13 text-muted">
-                      {l.qty} × <span className="tnum">{tzs(l.price)}</span>
-                      {l.variant ? ` · ${optionText(t, l.option, l.variant)}` : ''}
-                    </p>
+        <aside className={`${fresh ? '' : rise2} mt-8 md:sticky md:top-6 md:mt-0 print:mx-auto print:mt-0 print:max-w-[420px]`}>
+          <div ref={slot}>
+            <div className="receipt px-5 pt-5 pb-6">
+              <div className="flex items-baseline justify-between">
+                <p className="text-15 font-semibold">{receiptTitle}</p>
+                <p className="code text-13 text-muted">#{o.code}</p>
+              </div>
+              <p className="meta mt-1 text-muted">{when}</p>
+              <div className="mt-4 space-y-3">
+                {o.lines.map((l, i) => (
+                  <div key={i} className="flex items-center gap-3">
+                    <Img size="thumb" k={l.image} alt={l.name} className="h-14 w-12 shrink-0 rounded-8" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-14">{l.name}</p>
+                      <p className="text-13 text-muted">
+                        {l.qty} × <span className="tnum">{tzs(l.price)}</span>
+                        {l.variant ? ` · ${optionText(t, l.option, l.variant)}` : ''}
+                      </p>
+                    </div>
+                    <p className="font-mono text-13">{tzs(l.qty * l.price)}</p>
                   </div>
-                  <p className="font-mono text-13">{tzs(l.qty * l.price)}</p>
-                </div>
-              ))}
+                ))}
+              </div>
+              <div className="receipt-rule mt-5 space-y-2 pt-4 text-14">
+                <Line label={t('Items')} value={tzs(o.subtotal)} />
+                {o.discount > 0 && <Line label={t('Discount ({code})', { code: o.discount_code ?? '' })} value={`−${tzs(o.discount)}`} />}
+                <Line label={t('Delivery')} value={o.delivery_fee ? tzs(o.delivery_fee) : t('Agreed on WhatsApp')} />
+              </div>
+              <div className="receipt-rule mt-4 flex items-baseline justify-between pt-4">
+                <span className="text-15 font-medium">{t('Total')}</span>
+                <span className="font-mono text-20 font-medium tracking-tight">{tzs(o.total)}</span>
+              </div>
+              <div className="mt-5 space-y-1.5 text-13 text-muted">
+                {o.area && (
+                  <p className="flex items-start gap-2">
+                    <MapPin size={14} strokeWidth={1.75} className="mt-0.5 shrink-0" />
+                    <span>
+                      {o.area.replace(' (fee to agree)', '')}
+                      {o.landmark ? ` · ${o.landmark}` : ''}
+                      {o.pinned ? <span className="block">{t('Location shared with {shop}', { shop: o.shop.name })}</span> : null}
+                    </span>
+                  </p>
+                )}
+                <p>{paid ? `${t('Paid')} · ${payLine}` : payLine}</p>
+                {o.shop.tin && <p>{t('Seller TIN {tin}', { tin: formatTin(o.shop.tin) })}</p>}
+                <p className="pt-2 text-12">{t('Not a TRA fiscal receipt')}</p>
+              </div>
             </div>
-            <div className="receipt-rule mt-5 space-y-2 pt-4 text-14">
-              <Line label={t('Items')} value={tzs(o.subtotal)} />
-              {o.discount > 0 && <Line label={t('Discount ({code})', { code: o.discount_code ?? '' })} value={`−${tzs(o.discount)}`} />}
-              <Line label={t('Delivery')} value={o.delivery_fee ? tzs(o.delivery_fee) : t('Agreed on WhatsApp')} />
             </div>
-            <div className="receipt-rule mt-4 flex items-baseline justify-between pt-4">
-              <span className="text-15 font-medium">{t('Total')}</span>
-              <span className="font-mono text-20 font-medium tracking-tight">{tzs(o.total)}</span>
+            <div className="mt-4 grid grid-cols-2 gap-2 print:hidden">
+              <button type="button" className="btn btn-ghost btn-sm" onClick={saveImage} disabled={saving}>
+                <ImageDown size={16} strokeWidth={1.75} /> {t('Save as image')}
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={shareReceipt}>
+                {copied === 'receipt' ? <Check size={16} strokeWidth={2.25} /> : <Share2 size={16} strokeWidth={1.75} />}
+                {copied === 'receipt' ? t('Link copied') : t('Share')}
+              </button>
+              <button type="button" className="btn btn-quiet btn-sm col-span-2 hidden md:inline-flex" onClick={() => window.print()}>
+                <Printer size={16} strokeWidth={1.75} /> {t('Print')}
+              </button>
             </div>
-            <div className="mt-5 space-y-1.5 text-13 text-muted">
-              {o.area && (
-                <p className="flex items-start gap-2">
-                  <MapPin size={14} strokeWidth={1.75} className="mt-0.5 shrink-0" />
-                  <span>
-                    {o.area.replace(' (fee to agree)', '')}
-                    {o.landmark ? ` · ${o.landmark}` : ''}
-                    {o.pinned ? <span className="block">{t('Location shared with {shop}', { shop: o.shop.name })}</span> : null}
-                  </span>
-                </p>
-              )}
-              <p>{paid ? `${t('Paid')} · ${payLine}` : payLine}</p>
-              {o.shop.tin && <p>{t('Seller TIN {tin}', { tin: formatTin(o.shop.tin) })}</p>}
-              <p className="pt-2 text-12">{t('Not a TRA fiscal receipt')}</p>
-            </div>
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-2 print:hidden">
-            <button type="button" className="btn btn-ghost btn-sm" onClick={saveImage} disabled={saving}>
-              <ImageDown size={16} strokeWidth={1.75} /> {t('Save as image')}
-            </button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={shareReceipt}>
-              {copied === 'receipt' ? <Check size={16} strokeWidth={2.25} /> : <Share2 size={16} strokeWidth={1.75} />}
-              {copied === 'receipt' ? t('Link copied') : t('Share')}
-            </button>
-            <button type="button" className="btn btn-quiet btn-sm col-span-2 hidden md:inline-flex" onClick={() => window.print()}>
-              <Printer size={16} strokeWidth={1.75} /> {t('Print')}
-            </button>
-          </div>
-          <p className="mt-4 text-center text-13 text-muted print:hidden">{t('Bookmark this page to follow your order.')}</p>
-          <div className="print:hidden">
-            {o.shop.badge && <MadeWithShopi shopSlug={o.shop.slug} invite />}
+            <p className="mt-4 text-center text-13 text-muted print:hidden">{t('Bookmark this page to follow your order.')}</p>
+            <div className="print:hidden">
+              {o.shop.badge && <MadeWithShopi shopSlug={o.shop.slug} invite />}
           </div>
         </aside>
       </main>

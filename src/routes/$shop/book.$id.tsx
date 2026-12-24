@@ -2,6 +2,8 @@ import { createFileRoute, getRouteApi, notFound, useNavigate } from '@tanstack/r
 import { CalendarCheck, Clock } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { DayStrip, TimeGrid, serviceMeta } from '#/components/booking'
+import { carry } from '#/components/shop-motion'
+import { useChange } from '#/lib/motion'
 import { MadeWithShopi, ShopTopBar } from '#/components/shop'
 import { CardHead, ErrorText, Field, Img, useEntrance } from '#/components/ui'
 import { track, visit } from '#/lib/analytics'
@@ -74,6 +76,10 @@ function BookPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const price = servicePrice(t, service)
+  // The time tapped is taken from the grid and laid down in the summary.
+  const grid = useRef<HTMLDivElement>(null)
+  const taken = useRef<HTMLSpanElement>(null)
+  useChange(start, (now) => now != null && carry(grid.current?.querySelector('[aria-checked="true"]'), taken.current))
 
   useEffect(() => {
     track('view_service', { shopId: shop.id, productId: service.id })
@@ -200,7 +206,7 @@ function BookPage() {
 
           <section className="card p-5 md:p-6">
             <Step n={2} title={t('Choose a time')} sub={dayLabel(t, lang, day, Date.now(), true)} />
-            <div className="mt-4">
+            <div ref={grid} className="mt-4">
               <TimeGrid times={times ?? []} loading={times == null} value={start} onChange={setStart} empty={t('No free time left on this day. Try another day.')} />
             </div>
           </section>
@@ -240,7 +246,7 @@ function BookPage() {
                 <span className="text-muted">{t('Choose a day and a time')}</span>
               ) : (
                 <span className="font-medium">
-                  {dayText(lang, day, true)} · <span className="tnum">{timeText(start)}</span>
+                  {dayText(lang, day, true)} · <span ref={taken} className="tnum inline-block">{timeText(start)}</span>
                 </span>
               )}
             </p>

@@ -82,6 +82,7 @@ TanStack Start (React 19) on one Cloudflare Worker, D1 (SQLite), R2 for photos, 
 | `src/routes/app/invoices/`, `src/routes/app/clients.tsx`, `src/routes/i/$code.tsx` | Invoices (list, `new`, `edit/$id`, `$id`, `settings`), Clients, and the client's invoice page |
 | `src/routes/app/services.tsx`, `src/routes/app/hours.tsx`, `src/routes/app/bookings.tsx`, `src/routes/$shop/book.$id.tsx`, `src/routes/bk/$code.tsx` | Services, Working hours and the diary (seller); a service's booking page and the client's own booking page (buyer) |
 | `src/server.ts` | The Worker entry: TanStack Start answers requests; `scheduled` runs the cron jobs in `src/server/jobs.ts` |
+| `src/lib/motion.ts`, `src/motion/`, `src/components/{landing,shop,order,app}-motion.tsx`, `order-trip.tsx`, `src/lib/photo-travel.ts` | Motion (DESIGN.md, "Motion"): the springs, `play()`, `calm()`, `roll`, `land`; the styles; the movements of the landing, the buyer's pages, checkout and the order, the seller app and setup; an order's road; a product photo travelling between pages |
 | `src/lib/api/` | Server functions: `store.ts` (public), `merchant.ts` (seller), `analytics.ts` (seller analytics, tagged links), `bags.ts` (bag links), `discounts.ts`, `collections.ts`, `alerts.ts` (back in stock), `push.ts` (notification subscriptions), `imports.ts` (bulk import), `picks.ts` (top picks), `session.ts` |
 | `src/lib/seo.ts` | Search: `SITE`, `canonical()`, titles and descriptions per page, JSON-LD (`ld`, `storeSchema`, `productSchema`, `breadcrumbSchema`); `src/routes/sitemap[.]xml.ts` |
 | `src/lib/analytics.ts` | The buyer-side tracker: visitor ID, 30-minute visits, traffic source, `?s=` link tags, `track()` |
@@ -895,6 +896,9 @@ patterns, motion, copy and the logo. `npm run check:design` enforces the scales.
   still records `add_to_cart` with detail `quick`. The product page keeps Add to bag for buyers who want several things.
 - The bag lives in the buyer's localStorage (`useCart`), so the server never knows it: `useCart().ready` is false until it has
   been read, and checkout waits for it instead of showing "Your bag is empty" (on a slow phone that would sit there for seconds).
+  Every change (`add`, `set`, `clear`) starts from the bag the phone holds at that moment, never from the `cart` on screen: a
+  tap on a slow phone can land before the saved bag has been read, and until 24 Dec 2026 that saved a new bag over the old
+  one. A phone that refuses to save keeps the bag for the visit (`unsaved` in `lib/cart.ts`).
 - Order statuses: `awaiting_payment` → `payment_claimed` (buyer pasted an SMS) → `confirmed` → `dispatched` → `delivered`,
   or `cancelled`. Cash on delivery starts at `confirmed`. Stock is held on confirm and returned on cancel.
 - Products may have options, usually sizes (`sizes`: `[{label, stock, price?, image?}]`); then `stock` is their total and an

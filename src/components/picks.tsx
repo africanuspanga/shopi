@@ -1,8 +1,9 @@
 import { Link, useRouter } from '@tanstack/react-router'
 import { ArrowLeft, ArrowRight, Check, EyeOff, PackageX, Plus, RefreshCw, X } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { useDeal } from '#/components/app-motion'
 import { ProductPicker } from '#/components/product-picker'
-import { CardHead, Img, Sheet, Toast } from '#/components/ui'
+import { CardHead, Img, Roll, Sheet, Toast } from '#/components/ui'
 import type { ProductRow } from '#/lib/api/merchant'
 import { savePicks } from '#/lib/api/picks'
 import { tzs } from '#/lib/format'
@@ -37,6 +38,10 @@ export function TopPicksCard({ products }: { products: ProductRow[] }) {
   const byId = new Map(products.map((p) => [p.id, p]))
   const chosen = picks.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []))
   const seen = chosen.filter(showable).length
+  // The pick being moved is lifted over the one it changes places with.
+  const row = useRef<HTMLOListElement>(null)
+  const lead = useRef<string | null>(null)
+  useDeal(row, chosen.map((p) => p.id), lead)
 
   function say(msg: string) {
     setToast(msg)
@@ -61,6 +66,7 @@ export function TopPicksCard({ products }: { products: ProductRow[] }) {
 
   const move = (i: number, by: -1 | 1) => {
     const next = [...picks]
+    lead.current = picks[i]
     ;[next[i], next[i + by]] = [next[i + by], next[i]]
     save(next)
   }
@@ -83,7 +89,7 @@ export function TopPicksCard({ products }: { products: ProductRow[] }) {
       <div className="min-w-0 md:flex-1">
         <CardHead title={<span id="top-picks-title">{t('Top picks')}</span>} sub={note} />
       </div>
-      <ol className="mt-3 grid grid-cols-4 gap-2 md:mt-0 md:w-[392px] md:shrink-0 md:gap-3">
+      <ol ref={row} className="relative mt-3 grid grid-cols-4 gap-2 md:mt-0 md:w-[392px] md:shrink-0 md:gap-3">
         {Array.from({ length: SLOTS }, (_, i) => {
           const p = chosen[i]
           if (p) {
@@ -98,7 +104,7 @@ export function TopPicksCard({ products }: { products: ProductRow[] }) {
                 >
                   <Img size="thumb" k={p.images[0]} alt="" className={`h-full w-full ${off ? 'opacity-45' : ''}`} />
                   <span className="tnum absolute top-1.5 left-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-card px-1.5 text-12 font-medium">
-                    {i + 1}
+                    <Roll>{i + 1}</Roll>
                   </span>
                   {/* An icon, not a word: the slot is too narrow for "Sold out" or "Imefichwa"; the sheet says it in full. */}
                   {off && (

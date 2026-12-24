@@ -75,8 +75,8 @@ function Clients() {
           </section>
         </div>
       )}
-      {editing && (
-        <Sheet open onClose={() => setEditing(null)} title={editing === 'new' ? t('New client') : editing.company || editing.name}>
+      <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing === 'new' ? t('New client') : editing?.company || editing?.name}>
+        {editing && (
           <ClientForm
             client={editing === 'new' ? null : editing}
             onDone={async () => {
@@ -84,8 +84,8 @@ function Clients() {
               setEditing(null)
             }}
           />
-        </Sheet>
-      )}
+        )}
+      </Sheet>
     </Page>
   )
 }

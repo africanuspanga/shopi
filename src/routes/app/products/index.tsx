@@ -1,10 +1,12 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { FileSpreadsheet, Layers, Plus, Search, Share2 } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { useArrivals } from '#/components/app-motion'
 import { Tag } from '#/components/shop'
+import { useShuffle } from '#/components/shop-motion'
 import { TopPicksCard } from '#/components/picks'
 import { ShareActions, prettyUrl } from '#/components/share'
-import { Chips, Img, Page, Sheet, TopBar } from '#/components/ui'
+import { Chips, Img, Page, Roll, Sheet, TopBar } from '#/components/ui'
 import { listMyProducts, type ProductRow } from '#/lib/api/merchant'
 import { track } from '#/lib/analytics'
 import { tzs } from '#/lib/format'
@@ -36,6 +38,11 @@ function Products() {
       (filter === 'all' ? true : filter === 'live' ? p.active && !out(p) : filter === 'low' ? low(p) : filter === 'out' ? out(p) : !p.active) &&
       (!needle || p.name.toLowerCase().includes(needle)),
   )
+
+  const grid = useRef<HTMLDivElement>(null)
+  // A filter or a word typed moves the cards; coming back from the form, a new product is dropped into its place.
+  useShuffle(grid, shown.map((p) => p.id).join())
+  useArrivals(grid, `${shop.id}:products`, products.map((p) => p.id))
 
   return (
     <Page nav wide>
@@ -77,7 +84,7 @@ function Products() {
         />
       )}
 
-      <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 md:gap-x-5 md:gap-y-8 lg:grid-cols-4 xl:grid-cols-5">
+      <div ref={grid} className="relative mt-5 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 md:gap-x-5 md:gap-y-8 lg:grid-cols-4 xl:grid-cols-5">
         <Link
           to="/app/products/new"
           className="group flex aspect-[4/5] flex-col items-center justify-center gap-3 rounded-16 border border-dashed border-line-strong text-center transition-colors hover:border-ink hover:bg-card"
@@ -105,7 +112,7 @@ function Products() {
           </Link>
         )}
         {shown.map((p) => (
-          <div key={p.id} className="group relative">
+          <div key={p.id} data-id={p.id} className="group relative">
           <Link to="/app/products/$id" params={{ id: p.id }} className="block">
             <div className="relative aspect-[4/5] overflow-hidden rounded-16 bg-well">
               <Img sizes="(min-width: 1024px) 20vw, (min-width: 768px) 30vw, 50vw" k={p.images[0]} alt={p.name} className={`h-full w-full transition-opacity group-hover:opacity-90 ${!p.active || out(p) ? 'opacity-50' : ''}`} />
@@ -117,7 +124,7 @@ function Products() {
             <p className="mt-3 line-clamp-2 px-0.5 text-14 leading-5 font-medium">{p.name}</p>
             <p className="tnum px-0.5 text-14 text-ink-2">{tzs(p.price)}</p>
             <p className="meta mt-1 px-0.5">
-              {p.stock == null ? t('Not counted') : t('{n} left', { n: p.stock })} · {t('{n} views', { n: p.views >= 1000 ? `${(p.views / 1000).toFixed(1).replace(/\.0$/, '')}k` : p.views })}
+              <Roll keep={`${p.id}:stock`}>{p.stock == null ? t('Not counted') : t('{n} left', { n: p.stock })}</Roll> · {t('{n} views', { n: p.views >= 1000 ? `${(p.views / 1000).toFixed(1).replace(/\.0$/, '')}k` : p.views })}
             </p>
           </Link>
           {!!p.active && !out(p) && (

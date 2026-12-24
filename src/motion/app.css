@@ -1,0 +1,328 @@
+/* Motion for what sellers see: Home, orders, products, the setup, sheets and switches (DESIGN.md, "Motion"). */
+
+/* Home's chart: the amount rides on top of the bars. The tag's own box is the whole chart, so its place is a share of it:
+   --i of --n bars across, --h percent up. */
+.bars-down [data-bar] {
+  transform: scaleY(0);
+}
+.bar-tag {
+  --g: 8px;
+  position: absolute;
+  /* Beside the chart, pushed over it by its transform: laid on the chart itself it reached past the page's right edge. */
+  inset: 0 100% 0 -100%;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(calc((100% + var(--g)) / var(--n) * (var(--i) + 0.5) - var(--g) / 2), calc(var(--h) * -1%));
+  transition:
+    transform 210ms var(--ease-snap),
+    opacity 120ms linear;
+}
+.bar-tag > span {
+  position: absolute;
+  bottom: 8px;
+  right: 0;
+  padding: 4px 8px;
+  line-height: 16px;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--color-ink);
+  border-radius: 8px;
+  transform: translateX(50%);
+  transform-origin: 100% calc(100% + 6px);
+}
+.bar-tag > span::after {
+  content: "";
+  position: absolute;
+  bottom: -3px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 2px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.bar-tag[data-on] {
+  opacity: 1;
+}
+.bar-tag[data-on] > span {
+  animation: tag-up 240ms var(--ease-snap) backwards;
+}
+@keyframes tag-up {
+  from {
+    transform: scale(0.4) translateX(50%);
+  }
+}
+@media (width >= 48rem) {
+  .bar-tag {
+    --g: 16px;
+  }
+}
+
+/* The code while its squares find their places (`assembleQr`): the copy lies exactly over the real one. */
+.qr-build {
+  position: absolute;
+  inset: 4px;
+  pointer-events: none;
+}
+
+
+/* An order's road (`Trip`, components/order-trip.tsx). Three stops: at the shop with its flaps open, halfway on the
+   rider's rack, set down by the pin. The offsets are the same as in `ride()`. */
+.trip {
+  position: relative;
+  height: 64px;
+  overflow: hidden;
+}
+.trip-road {
+  position: absolute;
+  inset: auto 0 8px;
+  height: 0;
+  border-top: 2px dashed var(--color-line-strong);
+}
+.trip-done {
+  height: 2px;
+  border: 0;
+  background: var(--color-ink);
+  clip-path: inset(0 100% 0 0);
+}
+.trip-pin {
+  position: absolute;
+  right: 20px;
+  bottom: 11px;
+  color: var(--color-muted);
+  transform-origin: 50% 100%;
+}
+.trip-rider,
+.trip-parcel {
+  position: absolute;
+  bottom: 8px;
+  left: 0;
+}
+.trip-rider {
+  left: calc(50% - 34px);
+}
+.trip-rider svg,
+.trip-parcel svg {
+  display: block;
+  overflow: visible;
+  transform-origin: 50% 100%;
+}
+.trip-parcel {
+  left: 24px;
+  margin-bottom: -1px;
+  transform-origin: 50% 100%;
+}
+.trip-wheel {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.trip-body {
+  transform-origin: 12px 35px;
+}
+.trip-flap-l {
+  transform-origin: 3px 11px;
+}
+.trip-flap-r {
+  transform-origin: 23px 11px;
+}
+.trip-tick {
+  stroke-dasharray: 14;
+  stroke-dashoffset: 14;
+}
+.trip[data-stop="confirmed"] .trip-rider {
+  visibility: hidden;
+}
+.trip[data-stop="confirmed"] .trip-flap-l {
+  transform: rotate(-125deg);
+}
+.trip[data-stop="confirmed"] .trip-flap-r {
+  transform: rotate(125deg);
+}
+.trip[data-stop="confirmed"] .trip-tape {
+  opacity: 0;
+}
+.trip[data-stop="dispatched"] .trip-parcel {
+  left: calc(50% - 33px);
+  bottom: 25px;
+}
+.trip[data-stop="dispatched"] .trip-done {
+  clip-path: inset(0 calc(50% + 20px) 0 0);
+}
+.trip[data-stop="delivered"] .trip-rider {
+  left: calc(100% + 8px);
+}
+.trip[data-stop="delivered"] .trip-parcel {
+  left: calc(100% - 76px);
+}
+.trip[data-stop="delivered"] .trip-done {
+  clip-path: inset(0 50px 0 0);
+}
+.trip[data-stop="delivered"] .trip-tick {
+  stroke-dashoffset: 0;
+}
+.trip[data-stop="delivered"] .trip-tape {
+  opacity: 0;
+}
+.trip[data-stop="delivered"] .trip-pin {
+  color: var(--color-ink);
+}
+
+/* Rows that change places are opaque slips (`useRows`); the ones that go lie still under them. */
+.row-moves {
+  position: relative;
+  background: var(--color-card);
+  transition: none;
+}
+.row-gone {
+  position: absolute;
+  inset-inline: 0;
+  border-color: transparent !important;
+  pointer-events: none;
+}
+
+/* The step bar while ink is poured from one bar to the next (`Pour`). */
+.pouring {
+  position: relative;
+}
+.pouring > span {
+  position: relative;
+  transition: none;
+}
+.pour-dry,
+.pour-ink {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--color-raised);
+  transform-origin: 100% 50%;
+}
+.pour-ink {
+  background: var(--color-ink);
+  transform-origin: 0 50%;
+}
+.pour-dot {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 999px;
+  background: var(--color-moto);
+}
+
+/* What the preview phone takes while the seller types (`Take`). */
+.take-pop {
+  animation: take-pop 320ms var(--ease-snap) backwards;
+}
+@keyframes take-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+.take-drop {
+  animation: take-drop 460ms linear backwards;
+}
+@keyframes take-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-56px) rotate(-6deg) scale(1.14);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.95, 0.65);
+  }
+  20% {
+    opacity: 1;
+  }
+  52% {
+    transform: translateY(2px) scale(1.03, 0.97);
+    animation-timing-function: ease-out;
+  }
+  76% {
+    transform: translateY(-2px) scale(0.99, 1.01);
+    animation-timing-function: ease-in-out;
+  }
+}
+
+/* The shutter over "Your shop is live" (`Shutter`): pressed-steel slats in the page's sand, the shop's name painted on
+   them, an ink bar at the foot with the orange lock. */
+.duka-shutter,
+.duka-hole {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 20px;
+}
+.duka-shutter {
+  z-index: 1;
+}
+.duka-hole {
+  overflow: hidden;
+}
+.duka-door {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 24px 34px;
+  text-align: center;
+  color: var(--color-ink);
+  background: repeating-linear-gradient(var(--color-card) 0 1px, var(--color-raised) 1px 17px, var(--color-line-strong) 17px 18px, var(--color-raised) 18px 19px) var(--color-raised);
+  border-bottom: 34px solid var(--color-ink-2);
+  overflow: hidden;
+}
+.duka-lock {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 999px;
+  background: var(--color-moto);
+}
+
+/* An empty page's icon: it drops into its circle, which gives under it. */
+.empty-in {
+  animation: empty-in 460ms var(--ease-snap) backwards;
+}
+@keyframes empty-in {
+  from {
+    transform: scale(0.8);
+  }
+}
+.empty-in > svg {
+  animation: empty-drop 520ms linear 60ms backwards;
+}
+@keyframes empty-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-26px) rotate(-14deg);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.95, 0.65);
+  }
+  15% {
+    opacity: 1;
+  }
+  46% {
+    transform: translateY(2px) rotate(5deg) scale(1.1, 0.88);
+    animation-timing-function: ease-out;
+  }
+  70% {
+    transform: translateY(-4px) rotate(-3deg);
+    animation-timing-function: ease-in;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar-tag {
+    transition: none;
+  }
+  .bar-tag[data-on] > span,
+  .take-pop,
+  .take-drop,
+  .empty-in,
+  .empty-in > svg {
+    animation: none;
+  }
+}

@@ -1,9 +1,10 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
+import { ArrowLeft, Check, Eye, EyeOff } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { MiniStore, NewOrderCard, Phone } from '#/components/showcase'
+import { ShopStory } from '#/components/showcase'
 import { LangSwitch, Wordmark, useEntrance } from '#/components/ui'
 import { useT } from '#/lib/i18n'
+import { play } from '#/lib/motion'
 
 /**
  * Sign-in and sign-up: the form on the left, the product on a dark panel on the right (desktop only). `steady` is for
@@ -43,12 +44,42 @@ function ProductAside() {
       </p>
       <p className="mt-4 max-w-[26rem] text-15 leading-relaxed text-white/60">{t('One link for your Instagram, TikTok and WhatsApp. Buyers order by themselves; you see every order in one place.')}</p>
       <div className="relative mt-auto h-[480px] xl:h-[540px]">
-        <Phone className="absolute top-0 left-1/2 h-[620px] w-[310px] -translate-x-1/2 xl:h-[660px] xl:w-[328px]">
-          <MiniStore />
-        </Phone>
-        <NewOrderCard className="absolute top-[250px] left-[calc(50%-270px)] xl:left-[calc(50%-300px)]" />
+        <ShopStory phone="absolute top-0 left-1/2 h-[620px] w-[310px] -translate-x-1/2 xl:h-[660px] xl:w-[328px]" order="absolute top-[118px] left-[calc(50%-270px)] xl:left-[calc(50%-300px)]" foot={110} />
       </div>
     </>
+  )
+}
+
+/**
+ * The button of log-in and sign-up: `children` says what it does, `busy` what it is doing (its orange full stop hops while
+ * the answer is on its way), and `done` ticks it while the next page opens. The words change by sliding, never the button.
+ */
+export function SubmitButton({ busy, done, doing, disabled, children }: { busy: boolean; done: boolean; doing: string; disabled?: boolean; children: string }) {
+  const at = done ? 2 : busy ? 1 : 0
+  return (
+    <button className={`btn btn-lg w-full overflow-hidden ${at ? 'disabled:opacity-100' : ''}`} disabled={busy || done || disabled} aria-busy={busy}>
+      <span key={at} className={at ? 'label-in' : ''}>
+        {done ? <Check size={20} strokeWidth={2.25} className="tick" /> : busy ? doing : children}
+        {at === 1 && <span aria-hidden className="busy-dot" />}
+      </span>
+    </button>
+  )
+}
+
+/** A wrong answer: the box is tried like a locked door. It gives a little, stops dead, twice, and stands. */
+export function refuse(form: HTMLFormElement, field: string) {
+  const input = form.querySelector(`[autocomplete="${field}"]`)
+  play(
+    input?.closest('.input'),
+    [
+      { transform: 'none', easing: 'cubic-bezier(0.5, 0, 1, 0.8)' },
+      { transform: 'translateX(7px)', offset: 0.16, easing: 'cubic-bezier(0, 0.4, 0.4, 1)' },
+      { transform: 'none', offset: 0.4, easing: 'cubic-bezier(0.5, 0, 1, 0.8)' },
+      { transform: 'translateX(6px)', offset: 0.56, easing: 'cubic-bezier(0, 0.4, 0.4, 1)' },
+      { transform: 'translateX(-1px)', offset: 0.82, easing: 'ease-out' },
+      { transform: 'none' },
+    ],
+    { duration: 400, easing: 'linear' },
   )
 }
 

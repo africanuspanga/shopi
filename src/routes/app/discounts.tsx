@@ -23,7 +23,12 @@ const stateOf = (c: DiscountRow): State =>
 function Discounts() {
   const t = useT()
   const codes = Route.useLoaderData()
-  const [editing, setEditing] = useState<DiscountRow | 'new' | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [form, setForm] = useState<{ n: number; code: DiscountRow | null } | null>(null)
+  const edit = (code: DiscountRow | null) => {
+    setForm({ n: (form?.n ?? 0) + 1, code })
+    setEditing(true)
+  }
   const [sharing, setSharing] = useState<DiscountRow | null>(null)
   const on = codes.filter((c) => stateOf(c) === 'on').length
 
@@ -34,7 +39,7 @@ function Discounts() {
         title={t('Discount codes')}
         sub={codes.length ? t(on === 1 ? '{n} code buyers can use' : '{n} codes buyers can use', { n: on }) : t('Money off for buyers who type a code at checkout')}
         right={
-          <button type="button" className="btn btn-sm" onClick={() => setEditing('new')}>
+          <button type="button" className="btn btn-sm" onClick={() => edit(null)}>
             <Plus size={16} strokeWidth={2.25} /> {t('New code')}
           </button>
         }
@@ -46,7 +51,7 @@ function Discounts() {
           title={t('No discount codes yet')}
           body={t('Make a code like EID10 for 10% off, share it in your status, and buyers type it at checkout.')}
           action={
-            <button type="button" className="btn btn-sm" onClick={() => setEditing('new')}>
+            <button type="button" className="btn btn-sm" onClick={() => edit(null)}>
               <Plus size={16} strokeWidth={2.25} /> {t('New code')}
             </button>
           }
@@ -54,12 +59,13 @@ function Discounts() {
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
           {codes.map((c) => (
-            <CodeCard key={c.id} c={c} onEdit={() => setEditing(c)} onShare={() => setSharing(c)} />
+            <CodeCard key={c.id} c={c} onEdit={() => edit(c)} onShare={() => setSharing(c)} />
           ))}
         </div>
       )}
 
-      {editing && <EditSheet key={editing === 'new' ? 'new' : editing.id} code={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {/* The form stays drawn while its sheet leaves; each opening is a fresh form. */}
+      {form && <EditSheet key={form.n} open={editing} code={form.code} onClose={() => setEditing(false)} />}
       <ShareSheet c={sharing} onClose={() => setSharing(null)} />
     </Page>
   )
@@ -145,7 +151,7 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
   )
 }
 
-function EditSheet({ code, onClose }: { code: DiscountRow | null; onClose: () => void }) {
+function EditSheet({ open, code, onClose }: { open: boolean; code: DiscountRow | null; onClose: () => void }) {
   const t = useT()
   const router = useRouter()
   const [form, setForm] = useState({
@@ -191,7 +197,7 @@ function EditSheet({ code, onClose }: { code: DiscountRow | null; onClose: () =>
   }
 
   return (
-    <Sheet open onClose={onClose} title={code ? t('Edit code') : t('New discount code')}>
+    <Sheet open={open} onClose={onClose} title={code ? t('Edit code') : t('New discount code')}>
       <form
         className="space-y-5"
         onSubmit={(e) => {

@@ -95,7 +95,7 @@ function BagLinks() {
                   <div className="mt-0.5 flex h-6 items-center gap-3">
                     <BagPill state={b.state} />
                     <p className="min-w-0 flex-1 truncate text-13 text-muted">{t(b.count === 1 ? '{n} item' : '{n} items', { n: b.count })}</p>
-                    <p className="meta shrink-0">{when(b)}</p>
+                    <p className="meta shrink-0" suppressHydrationWarning>{when(b)}</p>
                   </div>
                 </div>
                 {/* Desktop: a table row */}
@@ -108,7 +108,7 @@ function BagLinks() {
                 <div className="hidden lg:block">
                   <BagPill state={b.state} />
                 </div>
-                <p className="meta hidden text-right lg:block">{b.state === 'used' && b.order_code ? `#${b.order_code}` : when(b)}</p>
+                <p className="meta hidden text-right lg:block" suppressHydrationWarning>{b.state === 'used' && b.order_code ? `#${b.order_code}` : when(b)}</p>
               </Link>
             ))}
           </div>

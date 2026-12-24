@@ -135,6 +135,8 @@ export function imgUrl(key: string | null | undefined, size: 'full' | 'thumb' = 
   return key ? `/img/${size === 'thumb' ? thumbKey(key) : key}` : ''
 }
 
+// The server and the phone read the clock at different moments, so the words can differ by a minute: put
+// suppressHydrationWarning on the element that shows them, or React draws the whole page again and a tap in between is lost.
 export function timeAgo(ms: number, lang: Lang) {
   const s = Math.max(1, Math.floor((Date.now() - ms) / 1000))
   const units: [number, string][] = [

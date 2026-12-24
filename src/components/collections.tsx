@@ -1,6 +1,7 @@
 import { useBlocker, useRouteContext, useRouter } from '@tanstack/react-router'
 import { ArrowDown, ArrowUp, Loader2, Plus, Trash2, X } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
+import { useRows } from '#/components/app-motion'
 import { ProductPicker } from '#/components/product-picker'
 import { ShareActions, prettyUrl } from '#/components/share'
 import { Card, CardHead, ErrorText, Field, Img, TopBar } from '#/components/ui'
@@ -44,6 +45,8 @@ export function CollectionForm({ collection, products, title }: { collection?: C
   })
 
   const chosen = ids.flatMap((id) => products.filter((p) => p.id === id))
+  const rows = useRef<HTMLUListElement>(null)
+  useRows(rows, chosen.map((p) => p.id).join())
   const move = (i: number, by: -1 | 1) => {
     const next = [...ids]
     ;[next[i], next[i + by]] = [next[i + by], next[i]]
@@ -128,9 +131,9 @@ export function CollectionForm({ collection, products, title }: { collection?: C
               </button>
             ) : (
               <>
-                <ul className="-mx-2 divide-y divide-line">
+                <ul ref={rows} className="relative -mx-2 divide-y divide-line">
                   {chosen.map((p, i) => (
-                    <li key={p.id} className="flex items-center gap-3 px-2 py-2.5">
+                    <li key={p.id} data-id={p.id} className="flex items-center gap-3 px-2 py-2.5">
                       <span className="tnum hidden w-5 shrink-0 text-right text-13 text-muted sm:block">{i + 1}</span>
                       <Img size="thumb" k={p.images[0]} alt={p.name} className="h-12 w-10 shrink-0 rounded-8" />
                       <span className="min-w-0 flex-1">

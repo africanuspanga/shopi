@@ -123,7 +123,7 @@ function Ended({ shop, bag }: { shop: PublicShop; bag: PublicBag }) {
         href={waLink(shop.whatsapp, text)}
         target="_blank"
         rel="noreferrer"
-        className="btn"
+        className="btn h-auto min-h-12 py-3 text-center leading-5 whitespace-normal [&>svg]:shrink-0"
         onClick={(e) => {
           track('whatsapp_click', { shopId: shop.id, detail: 'order' })
           openWhatsApp(e)

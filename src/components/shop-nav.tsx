@@ -28,6 +28,7 @@ export function ShopNav({
   products,
   services = [],
   count,
+  ready,
   onShare,
   away = false,
   ask = false,
@@ -38,6 +39,8 @@ export function ShopNav({
   /** What clients can book here. A shop that shows services first gets Book in the middle instead of the bag. */
   services?: PublicService[]
   count: number
+  /** The bag has been read from the phone. What it held when the page opened is simply there; only what comes in lands. */
+  ready: boolean
   onShare: () => void
   away?: boolean
   /** The shop's AI assistant can be asked: Info and Search offer it (it never opens by itself). */
@@ -62,7 +65,7 @@ export function ShopNav({
             <NavCenter icon={CalendarPlus} label={t('Book')} onClick={() => document.getElementById('services')?.scrollIntoView({ behavior: 'smooth' })} />
           )
         ) : (
-          <NavCenter icon={ShoppingBag} label={t('Bag')} to="/$shop/checkout" params={{ shop: shop.slug }} badge={<NavCount n={count} />} />
+          <NavCenter icon={ShoppingBag} label={t('Bag')} to="/$shop/checkout" params={{ shop: shop.slug }} badge={ready && <NavCount n={count} />} />
         )}
         {shop.whatsapp ? (
           <NavTab

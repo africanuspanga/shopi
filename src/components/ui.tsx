@@ -1,11 +1,12 @@
 import { Link, useRouter } from '@tanstack/react-router'
-import { ArrowLeft, Check, ChevronRight, CircleCheck, CircleHelp, Copy, ImageIcon, TriangleAlert, X } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { ArrowLeft, Check, ChevronRight, CircleCheck, CircleHelp, Copy, ImageIcon, Plus, TriangleAlert, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { STATUS_LABEL, imgUrl, type OrderStatus } from '#/lib/format'
 import { BOOKING_LABEL, type BookingStatus } from '#/lib/booking'
 import { STATE_LABEL, type InvoiceState } from '#/lib/invoice'
 import { LANGUAGES, SWAHILI_ENABLED, useLang, useT, type Lang } from '#/lib/i18n'
 import { setLang } from '#/lib/api/session'
+import { SPRING, calm, play, roll, useChange, useKept } from '#/lib/motion'
 
 let navigated = false
 
@@ -210,8 +211,10 @@ export function Chips<T extends string>({
   onChange: (v: T) => void
   className?: string
 }) {
+  const row = useRef<HTMLDivElement>(null)
+  useChange(value, (now, before) => slideChoice(row.current, options.findIndex((o) => o.id === before), options.findIndex((o) => o.id === now)))
   return (
-    <div role="tablist" className={`hide-scroll -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0 ${className}`}>
+    <div ref={row} role="tablist" className={`chips hide-scroll -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0 ${className}`}>
       {options.map((o) => (
         <button key={o.id} type="button" role="tab" aria-selected={value === o.id} className="chip" data-active={value === o.id} onClick={() => onChange(o.id)}>
           {o.label}
@@ -219,6 +222,38 @@ export function Chips<T extends string>({
         </button>
       ))}
     </div>
+  )
+}
+
+/**
+ * The black pill slides from the chip it was on to the one tapped, and the words turn white as it passes over them. A
+ * copy of the row in white on black lies over it for that third of a second and shows only through a chip-sized window.
+ */
+function slideChoice(row: HTMLElement | null, from: number, to: number) {
+  const a = row?.children[from] as HTMLElement | undefined
+  const b = row?.children[to] as HTMLElement | undefined
+  if (!row || !a || !b || calm() || row.dataset.sliding != null) return
+  const hole = (el: HTMLElement) => `inset(${el.offsetTop}px ${row.scrollWidth - el.offsetLeft - el.offsetWidth}px ${row.scrollHeight - el.offsetTop - el.offsetHeight}px ${el.offsetLeft}px round 999px)`
+  const top = row.cloneNode(true) as HTMLElement
+  top.removeAttribute('role')
+  top.setAttribute('aria-hidden', 'true')
+  top.inert = true
+  top.className = 'chips-over'
+  const css = getComputedStyle(row)
+  top.style.cssText = `width:${row.scrollWidth}px;padding:${css.paddingTop} ${css.paddingRight} ${css.paddingBottom} ${css.paddingLeft}`
+  const steps = [{ clipPath: hole(a) }, { clipPath: hole(b) }]
+  row.dataset.sliding = ''
+  row.appendChild(top)
+  const run = play(top, steps, { duration: 340, easing: 'cubic-bezier(0.3, 0.9, 0.25, 1)', fill: 'both' })
+  setTimeout(
+    () => {
+      // The chip under it is black at once, not by its own colour change.
+      row.dataset.sliding = 'done'
+      top.remove()
+      void row.offsetWidth
+      delete row.dataset.sliding
+    },
+    run ? 350 : 0,
   )
 }
 
@@ -324,13 +359,30 @@ export function ShopAvatar({ name, logo, className = 'h-10 w-10 text-14', onDark
 
 /** Money with a quiet currency: "TSh" small, the figure large. */
 /** short: from a million up, "TSh 10.99M" (the full figure in the title); for number cards too narrow for every digit. */
-export function Money({ value, className = '', cur = 'text-[0.5em] text-current/55', short = false }: { value: number; className?: string; cur?: string; short?: boolean }) {
+/** keep: remembered under this name from one screen to the next, so coming back it turns from what was last read. */
+export function Money({ value, className = '', cur = 'text-[0.5em] text-current/55', short = false, keep }: { value: number; className?: string; cur?: string; short?: boolean; keep?: string }) {
   const full = Math.round(value).toLocaleString('en-US')
   const cut = short && Math.abs(value) >= 1e6
+  const text = cut ? shortNumber(value) : full
   return (
     <span className={`tnum whitespace-nowrap ${className}`} title={cut ? `TSh ${full}` : undefined}>
       <span className={`mr-[0.25em] align-[0.12em] font-medium ${cur}`}>TSh</span>
-      {cut ? shortNumber(value) : full}
+      <Roll keep={keep}>{text}</Roll>
+    </span>
+  )
+}
+
+/**
+ * A figure that turns to its new value like a till's wheels when it changes, never when it first shows (`roll` in
+ * lib/motion.ts): `<Roll>{tzs(total)}</Roll>`, `<Roll>{count}</Roll>`. Money already does it. One text, no other markup.
+ */
+export function Roll({ children, className, keep }: { children: string | number; className?: string; keep?: string }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const text = String(children)
+  useKept(keep, text, (_, before, wait) => roll(ref.current, before, wait))
+  return (
+    <span ref={ref} className={className}>
+      {text}
     </span>
   )
 }
@@ -359,9 +411,16 @@ export function Delta({ now, before, label }: { now: number; before: number; lab
   )
 }
 
+type SheetView = { title?: string; children: ReactNode; tall: boolean; head?: ReactNode }
+
 /**
  * `tall`: a fixed height whose content arranges its own scrolling (the AI assistant's chat: the messages scroll, the
  * box to type in stays at the bottom). `head`: something under the title row that stays put, like the title itself.
+ * `from`: the round + it was opened with (the phone's capsule): it travels up and becomes the sheet's close, and goes
+ * back when the sheet leaves.
+ *
+ * It comes up with weight and leaves the way it came. While it leaves it shows what it showed last (callers empty it as
+ * they close it) and is out of reach: the page under it scrolls, takes taps and hears Escape at once, as if it were gone.
  */
 export function Sheet({
   open,
@@ -370,6 +429,7 @@ export function Sheet({
   children,
   tall = false,
   head,
+  from,
 }: {
   open: boolean
   onClose: () => void
@@ -377,42 +437,235 @@ export function Sheet({
   children: ReactNode
   tall?: boolean
   head?: ReactNode
+  from?: HTMLElement | null
 }) {
+  // `n` gives each opening its own sheet, so one opened again while the last is still leaving starts afresh.
+  const [at, setAt] = useState<{ is: 'open' | 'leaving' | 'gone'; n: number }>({ is: open ? 'open' : 'gone', n: 0 })
+  if (open && at.is !== 'open') setAt({ is: 'open', n: at.n + 1 })
+  if (!open && at.is === 'open') setAt({ is: calm() ? 'gone' : 'leaving', n: at.n })
+  const last = useRef<SheetView | null>(null)
+  if (open) last.current = { title, children, tall, head }
   useEffect(() => {
     if (!open) return
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    if (!sheetsOpen++) document.body.style.overflow = 'hidden'
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
     return () => {
-      document.body.style.overflow = prev
+      if (!--sheetsOpen) document.body.style.overflow = ''
       window.removeEventListener('keydown', onKey)
     }
   }, [open, onClose])
-  if (!open) return null
+  if (at.is === 'gone' || !last.current) return null
+  return <SheetFrame key={at.n} view={last.current} leaving={at.is === 'leaving'} onClose={onClose} onGone={() => setAt((x) => (x.n === at.n && x.is === 'leaving' ? { ...x, is: 'gone' } : x))} from={from} />
+}
+
+/** Sheets that hold the page still: a sheet opened from another may close after it. */
+let sheetsOpen = 0
+
+const onPhone = () => !matchMedia('(min-width: 48rem)').matches
+
+function SheetFrame({ view, leaving, onClose, onGone, from }: { view: SheetView; leaving: boolean; onClose: () => void; onGone: () => void; from?: HTMLElement | null }) {
+  const { title, children, tall, head } = view
+  const frame = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const shade = useRef<HTMLButtonElement>(null)
+  const grip = useRef<HTMLDivElement>(null)
+  const shut = useRef<HTMLButtonElement>(null)
+  const plus = useRef<HTMLSpanElement>(null)
+  // What the finger's handlers read: they are attached once.
+  const now = useRef({ onClose, onGone, leaving, pull: 0, speed: 0 })
+  now.current.onClose = onClose
+  now.current.onGone = onGone
+  now.current.leaving = leaving
+
+  // The + of the capsule becomes the close of the sheet it opened.
+  useLayoutEffect(() => {
+    if (!from || !onPhone() || calm()) return
+    // Measured in the frame it is first painted in: a row that shows itself only in the browser has made it taller by then.
+    const id = requestAnimationFrame(() => {
+      from.style.visibility = 'hidden'
+      flyPlus(plus.current, shut.current, frame.current, from, true)
+    })
+    return () => {
+      cancelAnimationFrame(id)
+      from.style.visibility = ''
+    }
+  }, [from])
+
+  useLayoutEffect(() => {
+    const el = frame.current
+    if (!leaving || !el) return
+    const held = document.activeElement
+    if (held instanceof HTMLElement && el.contains(held)) held.blur()
+    const phone = onPhone()
+    const y = new DOMMatrixReadOnly(getComputedStyle(el).transform).m42
+    const far = el.offsetHeight + 24
+    const dim = Number(getComputedStyle(shade.current!).opacity)
+    // Let go in a flick, it leaves as fast as the finger went.
+    const ms = phone ? Math.round(Math.min(250, Math.max(130, (far - y) / Math.max(now.current.speed, far / 250)))) : 150
+    const ease = now.current.speed > 0.4 ? 'linear' : 'cubic-bezier(0.45, 0, 0.9, 0.6)'
+    const gone = phone
+      ? play(el, [{ transform: `translateY(${y}px)` }, { transform: `translateY(${far}px)` }], { duration: ms, easing: ease, fill: 'both' })
+      : play(el, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(8px) scale(0.98)', opacity: 0 }], { duration: ms, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'both' })
+    play(shade.current, [{ opacity: dim }, { opacity: 0 }], { duration: ms, easing: 'linear', fill: 'both' })
+    const back = phone && from?.isConnected ? flyPlus(plus.current, shut.current, el, from, false) : 0
+    const id = setTimeout(
+      () => {
+        now.current.onGone()
+        if (back && from) play(from, [{ transform: 'scale(0.86)' }, { transform: 'none' }], SPRING.land)
+      },
+      gone ? Math.max(ms, back) + 10 : 0,
+    )
+    return () => clearTimeout(id)
+  }, [leaving, from])
+
+  // Phones: held by its top (the handle and the title), the sheet follows the finger down. Upwards, or with its
+  // content scrolled, the finger scrolls as it always did.
+  useEffect(() => {
+    const top = grip.current
+    const el = frame.current
+    if (!top || !el) return
+    let hold: 'no' | 'maybe' | 'yes' = 'no'
+    let y0 = 0
+    let x0 = 0
+    let trail: [number, number][] = []
+    const start = (e: TouchEvent) => {
+      if (e.touches.length !== 1 || now.current.leaving || !onPhone() || (e.target as Element).closest('input, textarea, select')) return
+      hold = 'maybe'
+      y0 = e.touches[0].clientY
+      x0 = e.touches[0].clientX
+      trail = []
+    }
+    const move = (e: TouchEvent) => {
+      if (hold === 'no') return
+      const dy = e.touches[0].clientY - y0
+      if (hold === 'maybe') {
+        if (dy <= 0 || Math.abs(e.touches[0].clientX - x0) > dy || (panel.current?.scrollTop ?? 0) > 0 || !e.cancelable) {
+          hold = 'no'
+          return
+        }
+        hold = 'yes'
+        for (const a of el.getAnimations()) a.cancel()
+        el.dataset.held = ''
+      }
+      e.preventDefault()
+      const y = dy > 0 ? dy : dy / 8
+      now.current.pull = y
+      trail = [...trail.slice(-5), [e.timeStamp, y]]
+      el.style.transform = `translateY(${y}px)`
+      shade.current!.style.opacity = String(1 - Math.min(1, Math.max(0, y) / el.offsetHeight) * 0.8)
+    }
+    const settle = () => {
+      const y = now.current.pull
+      now.current.pull = 0
+      now.current.speed = 0
+      el.style.transform = ''
+      shade.current!.style.opacity = ''
+      play(el, [{ transform: `translateY(${y}px)` }, { transform: 'none' }], y > 60 ? SPRING.land : SPRING.snap)
+    }
+    const end = (e: TouchEvent) => {
+      if (hold !== 'yes') {
+        hold = 'no'
+        return
+      }
+      hold = 'no'
+      delete el.dataset.held
+      const y = now.current.pull
+      const old = trail.find(([at]) => e.timeStamp - at < 90) ?? trail[trail.length - 1]
+      const speed = old ? (y - old[1]) / Math.max(8, e.timeStamp - old[0]) : 0
+      if (e.type === 'touchcancel' || (y < Math.min(el.offsetHeight * 0.35, 220) && !(speed > 0.45 && y > 16))) return settle()
+      now.current.speed = speed
+      now.current.onClose()
+      // A sheet that isn't ready to close (saving) goes back up.
+      setTimeout(() => !now.current.leaving && el.isConnected && settle(), 60)
+    }
+    top.addEventListener('touchstart', start, { passive: true })
+    top.addEventListener('touchmove', move, { passive: false })
+    top.addEventListener('touchend', end)
+    top.addEventListener('touchcancel', end)
+    return () => {
+      top.removeEventListener('touchstart', start)
+      top.removeEventListener('touchmove', move)
+      top.removeEventListener('touchend', end)
+      top.removeEventListener('touchcancel', end)
+    }
+  }, [])
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6" role="dialog" aria-modal="true" aria-label={title}>
-      <button type="button" aria-label="Close" className="fade absolute inset-0 bg-ink/40" onClick={onClose} />
+    <div
+      className={`fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6 ${leaving ? 'pointer-events-none' : ''}`}
+      inert={leaving}
+      {...(leaving ? { 'aria-hidden': true } : { role: 'dialog', 'aria-modal': true, 'aria-label': title })}
+    >
+      <button ref={shade} type="button" aria-label="Close" className="sheet-shade absolute inset-0 bg-ink/40" onClick={onClose} />
       {/* Ink by itself: a sheet opened from inside a dark card would inherit its white text. */}
-      <div
-        className={`sheet-up relative w-full max-w-[520px] rounded-t-28 bg-card px-5 pt-3 pb-[max(20px,env(safe-area-inset-bottom))] text-ink md:rounded-28 md:p-6 ${
-          tall ? 'flex h-[88dvh] flex-col overflow-hidden md:h-[min(720px,88dvh)]' : 'max-h-[92dvh] overflow-y-auto'
-        }`}
-      >
-        <div className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-raised md:hidden" />
-        {title && (
-          <div className={`flex items-center justify-between gap-3 ${head ? '' : 'mb-4'} ${tall ? 'shrink-0' : ''}`}>
-            <h2 className="title text-20">{title}</h2>
-            <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
-              <X size={18} strokeWidth={1.75} />
-            </button>
+      <div ref={frame} className="sheet-frame relative w-full max-w-[520px] text-ink">
+        <div
+          ref={panel}
+          className={`relative rounded-t-28 bg-card px-5 pt-3 pb-[max(20px,env(safe-area-inset-bottom))] md:rounded-28 md:p-6 ${
+            tall ? 'flex h-[88dvh] flex-col overflow-hidden md:h-[min(720px,88dvh)]' : 'max-h-[92dvh] overflow-y-auto'
+          }`}
+        >
+          <div ref={grip} className="-mx-5 -mt-3 shrink-0 px-5 pt-3 md:m-0 md:p-0">
+            <div className="sheet-bar mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-raised md:hidden" />
+            {title && (
+              <div className={`flex items-center justify-between gap-3 ${head ? '' : 'mb-4'}`}>
+                <h2 className="title text-20">{title}</h2>
+                <button ref={shut} type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
+                  <X size={18} strokeWidth={1.75} />
+                </button>
+              </div>
+            )}
           </div>
-        )}
-        {head && <div className="mb-4 shrink-0">{head}</div>}
-        {tall ? <div className="flex min-h-0 flex-1 flex-col">{children}</div> : children}
+          {head && <div className="mb-4 shrink-0">{head}</div>}
+          {tall ? <div className="flex min-h-0 flex-1 flex-col">{children}</div> : children}
+        </div>
       </div>
+      {from && (
+        <span ref={plus} aria-hidden className="pointer-events-none absolute top-0 left-0 hidden md:hidden">
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-ink shadow-[var(--shadow-float)]">
+            <Plus size={24} strokeWidth={2.25} />
+          </span>
+        </span>
+      )}
     </div>
   )
+}
+
+/**
+ * The capsule's white + on its way to the sheet's close, or back: across on one clock and up on another, so it goes in an
+ * arc, turning an eighth so that + reads as ×. Returns how long it takes.
+ */
+function flyPlus(el: HTMLSpanElement | null, shut: HTMLElement | null, frame: HTMLElement | null, from: HTMLElement, out: boolean) {
+  const disc = el?.firstElementChild as HTMLElement | null | undefined
+  if (!el || !disc || !shut || !frame) return 0
+  const a = from.getBoundingClientRect()
+  const b = shut.getBoundingClientRect()
+  const f = frame.getBoundingClientRect()
+  // Where the close button is once the sheet stands (it may be on its way up or already pulled down).
+  const rest = out ? innerHeight - f.height - f.top : 0
+  const p = { x: a.left + a.width / 2 - 24, y: a.top + a.height / 2 - 24 }
+  const q = { x: b.left + b.width / 2 - 24, y: b.top + b.height / 2 - 24 + rest }
+  const [s, e] = out ? [p, q] : [q, p]
+  const ms = out ? 440 : 300
+  el.style.display = 'block'
+  const o = { duration: ms, fill: 'both' as const }
+  play(el, [{ transform: `translateX(${s.x}px)` }, { transform: `translateX(${e.x}px)` }], { ...o, easing: out ? 'cubic-bezier(0.62, 0, 0.3, 1)' : 'cubic-bezier(0.3, 0, 0.3, 1)' })
+  play(
+    disc,
+    [
+      { transform: `translateY(${s.y}px) scale(${out ? 1 : 0.834}) rotate(${out ? 0 : 45}deg)` },
+      { transform: `translateY(${e.y}px) scale(${out ? 0.834 : 1}) rotate(${out ? 45 : 0}deg)` },
+    ],
+    { ...o, easing: out ? 'cubic-bezier(0.3, 0.2, 0.2, 1)' : 'cubic-bezier(0.5, 0, 0.6, 1)' },
+  )
+  // Unseen while the disc stands in for it; coming up, it is there again the moment the disc arrives.
+  play(shut, [{ opacity: 0 }, { opacity: 0 }], { ...o, fill: out ? 'backwards' : 'both' })
+  if (out)
+    setTimeout(() => {
+      el.style.display = ''
+    }, ms)
+  return ms
 }
 
 export function LangSwitch() {
@@ -650,8 +903,22 @@ export function Switch({
   onChange: (v: boolean) => void
   disabled?: boolean
 }) {
+  // The knob gives as it is pushed across: longer on the way, squashed against the far end, then round again.
+  const knob = useRef<HTMLSpanElement>(null)
+  useChange(checked, (on) =>
+    play(
+      knob.current,
+      [
+        { transform: 'scale(1)', easing: 'cubic-bezier(0.3, 0, 0.6, 1)' },
+        { transform: 'scale(1.42, 0.86)', offset: 0.3, easing: 'cubic-bezier(0.3, 0, 0.5, 1)' },
+        { transform: `translateX(${on ? 1.5 : -1.5}px) scale(0.86, 1.08)`, offset: 0.62, easing: 'cubic-bezier(0.3, 0, 0.4, 1)' },
+        { transform: 'scale(1)' },
+      ],
+      { duration: 340, easing: 'linear' },
+    ),
+  )
   return (
-    <label className={`flex items-center justify-between gap-4 py-1 ${disabled ? 'cursor-default' : 'cursor-pointer'}`}>
+    <label className={`switch flex items-center justify-between gap-4 py-1 ${disabled ? 'cursor-default' : 'cursor-pointer'}`}>
       <span className="min-w-0">
         <span className={`block text-15 font-medium ${disabled ? 'text-muted' : ''}`}>{label}</span>
         {sub && <span className="mt-0.5 block text-13 text-muted">{sub}</span>}
@@ -659,7 +926,9 @@ export function Switch({
       <span className={`relative inline-flex shrink-0 ${disabled ? 'opacity-50' : ''}`}>
         <input type="checkbox" className="peer sr-only" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
         <span className="h-7 w-12 rounded-full bg-raised transition-colors duration-200 peer-checked:bg-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink" />
-        <span className="absolute top-1 left-1 h-5 w-5 rounded-full bg-white shadow-[0_1px_2px_rgb(10_10_10/0.2)] transition-transform duration-200 ease-[var(--ease-out)] peer-checked:translate-x-5" />
+        <span className="absolute top-1 left-1 h-5 w-5 transition-transform duration-[240ms] ease-[cubic-bezier(0.3,0.9,0.3,1)] peer-checked:translate-x-5">
+          <span ref={knob} className="block h-full w-full rounded-full bg-white shadow-[0_1px_2px_rgb(10_10_10/0.2)]" />
+        </span>
       </span>
     </label>
   )
@@ -667,9 +936,11 @@ export function Switch({
 
 /** Nothing here yet: says what will appear and how to get it. */
 export function Empty({ icon, title, body, action }: { icon?: ReactNode; title: string; body?: string; action?: ReactNode }) {
+  // After a move inside the app (a filter, another page) the icon drops into its circle, once.
+  const [drops] = useState(() => navigated)
   return (
     <div className="flex flex-col items-center rounded-20 border border-dashed border-line-strong px-6 py-12 text-center">
-      {icon && <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-well text-ink-2">{icon}</span>}
+      {icon && <span className={`${drops ? 'empty-in ' : ''}mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-well text-ink-2`}>{icon}</span>}
       <p className="text-15 font-medium">{title}</p>
       {body && <p className="mt-1.5 max-w-[34ch] text-14 leading-relaxed text-muted">{body}</p>}
       {action && <div className="mt-6">{action}</div>}
@@ -683,15 +954,29 @@ export function scrubIndex(e: { clientX: number; currentTarget: HTMLElement }, c
   return Math.min(count - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * count)))
 }
 
-/** Short confirmation at the bottom of the screen, gone after a moment. */
+/** Short confirmation at the bottom of the screen: it is tossed up, stays a moment and drops away again. */
 export function Toast({ show, children }: { show: boolean; children: ReactNode }) {
-  if (!show) return null
+  const [at, setAt] = useState<{ is: 'up' | 'leaving' | 'gone'; n: number }>({ is: show ? 'up' : 'gone', n: 0 })
+  if (show && at.is !== 'up') setAt({ is: 'up', n: at.n + 1 })
+  if (!show && at.is === 'up') setAt({ is: calm() ? 'gone' : 'leaving', n: at.n })
+  // Callers empty the message as they hide it: it leaves with the words it had.
+  const last = useRef<ReactNode>(null)
+  if (show) last.current = children
+  const leaving = at.is === 'leaving'
+  useEffect(() => {
+    if (!leaving) return
+    const id = setTimeout(() => setAt((x) => (x.is === 'leaving' ? { ...x, is: 'gone' } : x)), 190)
+    return () => clearTimeout(id)
+  }, [leaving])
+  if (at.is === 'gone') return null
   return (
     <div
-      role="status"
-      className="rise fixed inset-x-0 bottom-28 z-50 mx-auto flex w-fit items-center gap-2 rounded-full bg-ink px-5 py-3 text-14 text-white shadow-[var(--shadow-float)] md:bottom-10"
+      key={at.n}
+      role={leaving ? undefined : 'status'}
+      aria-hidden={leaving || undefined}
+      className={`toast ${leaving ? 'toast-out pointer-events-none' : ''} fixed inset-x-0 bottom-28 z-50 mx-auto flex w-fit items-center gap-2 rounded-full bg-ink px-5 py-3 text-14 text-white shadow-[var(--shadow-float)] md:bottom-10`}
     >
-      {children}
+      {last.current}
     </div>
   )
 }
@@ -750,7 +1035,10 @@ export function CopyRow({ label, value, onCopy, copied, big = false }: { label: 
     <div className="flex items-center justify-between gap-4 py-4">
       <div className="min-w-0">
         <p className="text-13 text-muted">{label}</p>
-        <p className={`mt-1 truncate font-mono font-medium ${big ? 'text-24 tracking-[0.04em]' : 'text-17'}`}>{value}</p>
+        <p className={`relative mt-1 truncate font-mono font-medium ${big ? 'text-24 tracking-[0.04em]' : 'text-17'}`}>
+          {value}
+          <Picked on={!!copied}>{value}</Picked>
+        </p>
       </div>
       {onCopy && (
         <button type="button" className={`btn btn-sm shrink-0 ${copied ? '' : 'btn-ghost'}`} onClick={onCopy}>
@@ -759,5 +1047,18 @@ export function CopyRow({ label, value, onCopy, copied, big = false }: { label: 
         </button>
       )}
     </div>
+  )
+}
+
+/**
+ * What was copied shows it itself: the words are marked from left to right, as a finger or a mouse would, held a moment
+ * and let go. Put it inside the (positioned) element that holds the same words. `light`: on a dark card.
+ */
+export function Picked({ on, children, light = false }: { on: boolean; children: ReactNode; light?: boolean }) {
+  if (!on) return null
+  return (
+    <span aria-hidden className={`picked ${light ? 'bg-white text-ink' : 'bg-ink text-white'}`}>
+      {children}
+    </span>
   )
 }
