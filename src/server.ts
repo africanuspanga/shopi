@@ -1,6 +1,7 @@
 import handler from '@tanstack/react-start/server-entry'
 import { runJob } from '#/server/jobs'
 import { shopForHost } from '#/server/domains'
+import { VIDEO, serveVideo } from '#/server/video'
 import { SHOPI_ORIGIN, SHOPI_PAGES, isShopiHost, setHostShop } from '#/lib/host'
 
 /**
@@ -43,7 +44,8 @@ async function onShopDomain(request: Request): Promise<Response | null> {
 // The Worker: TanStack Start answers requests, and Cloudflare's cron triggers (wrangler.jsonc) run the jobs.
 export default {
   async fetch(request) {
-    const response = (await onShopDomain(request)) ?? (await handler.fetch(request))
+    const film = VIDEO.test(new URL(request.url).pathname)
+    const response = film ? await serveVideo(request) : ((await onShopDomain(request)) ?? (await handler.fetch(request)))
     const headers = new Headers(response.headers)
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) if (!headers.has(name)) headers.set(name, value)
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers })

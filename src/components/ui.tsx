@@ -63,10 +63,11 @@ export function BackButton({ to, label = 'Back' }: { to: string; label?: string 
  * button, the shop's logo), the title and up to two actions. It sits at the top of a `Page` and stays while the page
  * scrolls. From `md` up, pages show their own header instead.
  */
+// A round icon button (`w-10 px-0`) keeps its own padding: with the bar's, its 16 px icon was squeezed to 8.
 export function PhoneBar({ lead, title, right }: { lead?: ReactNode; title: ReactNode; right?: ReactNode }) {
   return (
     <div className="sticky top-0 z-30 -mx-4 -mt-[max(12px,env(safe-area-inset-top))] mb-4 border-b border-line bg-card pt-[env(safe-area-inset-top)] md:hidden">
-      <div className="flex h-[60px] items-center gap-2.5 px-4 [&_.btn]:h-10 [&_.btn]:px-4 [&_.btn]:text-14">
+      <div className="flex h-[60px] items-center gap-2.5 px-4 [&_.btn]:h-10 [&_.btn:not(.w-10)]:px-4 [&_.btn]:text-14">
         {lead}
         <h1 className="title min-w-0 flex-1 truncate text-20">{title}</h1>
         {right && <div className="flex shrink-0 items-center gap-2">{right}</div>}

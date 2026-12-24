@@ -73,9 +73,10 @@ export const toCents = (units: number) => Math.round(units * 100)
 export const paymentCents = (units: number, currency: Currency) => toCents(roundMoney(units, currency))
 const PREFIX: Record<Currency, string> = { TZS: 'TSh', USD: 'USD' }
 
-/** A bare amount from units, for table cells and inputs: "60,000" or "1,250.50". */
+/** A bare amount from units, for table cells: "60,000", or "1,250.50" and "350.00" in dollars, like the totals under them. */
 export function plain(units: number, currency: Currency) {
-  return units.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: decimals(currency) })
+  const d = decimals(currency)
+  return units.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })
 }
 
 /** Money from cents, as printed: "TSh 60,000" or "USD 1,250.00". TSh shows no cents. */

@@ -81,6 +81,7 @@ TanStack Start (React 19) on one Cloudflare Worker, D1 (SQLite), R2 for photos, 
 | `src/components/invoice.tsx`, `src/components/invoice-form.tsx`, `src/lib/invoice-pdf.tsx`, `src/components/setup-invoices.tsx` | `InvoiceDocument` (the document as a page) and `usePdf`/`PdfButton`; the editor (`InvoiceForm`, `AmountInput`); the A4 PDF (@react-pdf/renderer, browser only); the setup's steps 2 to 4 for a business that bills |
 | `src/routes/app/invoices/`, `src/routes/app/clients.tsx`, `src/routes/i/$code.tsx` | Invoices (list, `new`, `edit/$id`, `$id`, `settings`), Clients, and the client's invoice page |
 | `src/routes/app/services.tsx`, `src/routes/app/hours.tsx`, `src/routes/app/bookings.tsx`, `src/routes/$shop/book.$id.tsx`, `src/routes/bk/$code.tsx` | Services, Working hours and the diary (seller); a service's booking page and the client's own booking page (buyer) |
+| `src/routes/invoices.tsx`, `src/server/video.ts` | The invoices page (`shopi.tz/invoices`); films under `/video`, sent in parts |
 | `src/server.ts` | The Worker entry: TanStack Start answers requests; `scheduled` runs the cron jobs in `src/server/jobs.ts` |
 | `src/lib/motion.ts`, `src/motion/`, `src/components/{landing,shop,order,app}-motion.tsx`, `order-trip.tsx`, `src/lib/photo-travel.ts` | Motion (DESIGN.md, "Motion"): the springs, `play()`, `calm()`, `roll`, `land`; the styles; the movements of the landing, the buyer's pages, checkout and the order, the seller app and setup; an order's road; a product photo travelling between pages |
 | `src/lib/api/` | Server functions: `store.ts` (public), `merchant.ts` (seller), `analytics.ts` (seller analytics, tagged links), `bags.ts` (bag links), `discounts.ts`, `collections.ts`, `alerts.ts` (back in stock), `push.ts` (notification subscriptions), `imports.ts` (bulk import), `picks.ts` (top picks), `session.ts` |
@@ -183,7 +184,9 @@ patterns, motion, copy and the logo. `npm run check:design` enforces the scales.
   **English only** (`useDocumentLang` returns `en` for it; no `t()`), like the documents. `?k=clearing` or
   `?k=transport` changes only the line above the title. The film is `public/video/invoices-explainer.v1.mp4`
   (1080x1350, 14.5 s, no sound; its source is kept outside this repo) with its poster; it plays once,
-  muted, never loops, ends on "Play again", and waits for a tap with reduced motion. The link preview is
+  muted, never loops, ends on "Play again", and waits for a tap with reduced motion. Films live in `public/video` and
+  reach the Worker first (`run_worker_first` in `wrangler.jsonc`, `src/server/video.ts`): Cloudflare's static files
+  answer a Range request with the whole file, and iPhones ask for films in parts. A new film gets a new name (`.v2`). The link preview is
   `public/images/invoices-share.v1.png`. The button goes to
   `/signup?for=invoices` ("Start sending invoices", no order picture), or to a new invoice for a logged-in shop.
   The page leaves `shopi_start` in localStorage (`keepStart`/`readStart` in `lib/setup.ts`, 30 days), so setup

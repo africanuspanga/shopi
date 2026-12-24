@@ -1,6 +1,8 @@
 // Bindings that `wrangler types` can't see from .dev.vars, because they only exist on the live Worker.
 declare namespace Cloudflare {
   interface Env {
+    /** The static files, for the ones the Worker answers itself (src/server/video.ts). */
+    ASSETS: Fetcher
     /**
      * Shops' own domains (src/server/cloudflare.ts): an API token with Zone > SSL and Certificates > Edit on shopi.tz
      * and Account > Turnstile > Edit. Set by the founder with `wrangler secret put CF_API_TOKEN`; without it, custom

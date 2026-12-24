@@ -13,6 +13,9 @@
 	"routes": [{ "pattern": "shopi.tz", "custom_domain": true }, { "pattern": "*/*", "zone_name": "shopi.tz" }],
 	"workers_dev": false,
 	"upload_source_maps": true,
+	// Static files are served before the Worker, except films: the Worker cuts them into the parts iPhones ask for
+	// (src/server/video.ts).
+	"assets": { "binding": "ASSETS", "run_worker_first": ["/video/*"] },
 	"d1_databases": [
 		{
 			"binding": "DB",

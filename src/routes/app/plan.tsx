@@ -47,7 +47,7 @@ function PlanPage() {
               <PlanItems plan={p} dark={dark} className="mt-6 flex-1" />
               {/* A Tembo shop sees Renew in its last 30 days; the new year starts when the current one ends. */}
               {p.id === 'tembo' && plan?.kind !== 'demo' && (current !== 'tembo' || (canPay && plan?.kind === 'tembo' && plan.daysLeft <= 30)) && (
-                <button type="button" className="btn btn-lg mt-8 w-full bg-white text-ink" disabled={!canPay} onClick={() => setPaying(true)}>
+                <button type="button" className="btn btn-lg mt-8 h-auto min-h-14 w-full bg-white py-3 text-center whitespace-normal text-ink" disabled={!canPay} onClick={() => setPaying(true)}>
                   {!canPay
                     ? t('Paying for Tembo opens soon')
                     : current === 'tembo'
