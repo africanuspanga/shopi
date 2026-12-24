@@ -880,6 +880,9 @@ patterns, motion, copy and the logo. `npm run check:design` enforces the scales.
   still records `add_to_cart` with detail `quick`. The product page keeps Add to bag for buyers who want several things.
 - The bag lives in the buyer's localStorage (`useCart`), so the server never knows it: `useCart().ready` is false until it has
   been read, and checkout waits for it instead of showing "Your bag is empty" (on a slow phone that would sit there for seconds).
+  Every change (`add`, `set`, `clear`) starts from the bag the phone holds at that moment, never from the `cart` on screen: a
+  tap on a slow phone can land before the saved bag has been read, and until 24 Dec 2026 that saved a new bag over the old
+  one. A phone that refuses to save keeps the bag for the visit (`unsaved` in `lib/cart.ts`).
 - Order statuses: `awaiting_payment` → `payment_claimed` (buyer pasted an SMS) → `confirmed` → `dispatched` → `delivered`,
   or `cancelled`. Cash on delivery starts at `confirmed`. Stock is held on confirm and returned on cancel.
 - Products may have options, usually sizes (`sizes`: `[{label, stock, price?, image?}]`); then `stock` is their total and an

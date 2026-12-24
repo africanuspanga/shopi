@@ -10,7 +10,12 @@ export function parseLine(line: string) {
   return i < 0 ? { productId: line, size: null } : { productId: line.slice(0, i), size: line.slice(i + 1) }
 }
 
+/** Bags the phone refused to save (storage full or switched off): kept here for this visit. Only ever filled in a browser. */
+const unsaved = new Map<string, Lines>()
+
 function read(shopId: string): Lines {
+  const here = unsaved.get(shopId)
+  if (here) return here
   try {
     return JSON.parse(localStorage.getItem(key(shopId)) ?? '{}')
   } catch {
@@ -41,16 +46,19 @@ export function useCart(shopId: string) {
     }
   }, [shopId])
 
-  const update = useCallback(
-    (next: Lines) => {
-      const clean = Object.fromEntries(Object.entries(next).filter(([, q]) => q > 0))
+  // Every change starts from the bag the phone holds at that moment, never from `cart`: on a slow phone a tap can land
+  // before the saved bag has been read, and adding to the empty `cart` of that moment saved a new bag over the old one.
+  const change = useCallback(
+    (next: (bag: Lines) => Lines) => {
+      const clean = Object.fromEntries(Object.entries(next(read(shopId))).filter(([, q]) => q > 0))
       setCart(clean)
       try {
         localStorage.setItem(key(shopId), JSON.stringify(clean))
-        window.dispatchEvent(new CustomEvent(CART_EVENT, { detail: shopId }))
+        unsaved.delete(shopId)
       } catch {
-        /* private mode: the cart still works for this visit */
+        unsaved.set(shopId, clean)
       }
+      window.dispatchEvent(new CustomEvent(CART_EVENT, { detail: shopId }))
     },
     [shopId],
   )
@@ -60,8 +68,8 @@ export function useCart(shopId: string) {
     ready,
     count: Object.values(cart).reduce((s, q) => s + q, 0),
     lines: Object.entries(cart).map(([line, qty]) => ({ line, qty, ...parseLine(line) })),
-    set: (line: string, qty: number) => update({ ...cart, [line]: qty }),
-    add: (line: string, qty = 1) => update({ ...cart, [line]: (cart[line] ?? 0) + qty }),
-    clear: () => update({}),
+    set: (line: string, qty: number) => change((bag) => ({ ...bag, [line]: qty })),
+    add: (line: string, qty = 1) => change((bag) => ({ ...bag, [line]: (bag[line] ?? 0) + qty })),
+    clear: () => change(() => ({})),
   }
 }
