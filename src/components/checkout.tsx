@@ -1,8 +1,10 @@
 import { Link } from '@tanstack/react-router'
 import { ArrowUpRight, Banknote, Check, LocateFixed, MapPin, Minus, Plus, ShieldCheck, Smartphone, TicketPercent, Trash2 } from 'lucide-react'
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { MadeWithShopi, ShopTopBar } from '#/components/shop'
-import { CardHead, ErrorText, Field, Img, Label } from '#/components/ui'
+import { COUPON_LANDS, cutCoupon, fallAway, orderPlaced, useAfter, useFold } from '#/components/order-motion'
+import { shake } from '#/components/shop-motion'
+import { CardHead, ErrorText, Field, Img, Label, Roll } from '#/components/ui'
 import { checkDiscount } from '#/lib/api/discounts'
 import { expandMapLink, placeOrder, type PublicShop } from '#/lib/api/store'
 import { track, visit } from '#/lib/analytics'
@@ -10,6 +12,7 @@ import { cleanCode, codeKey, discountLabel, discountOff, type DiscountRule } fro
 import { DAR_AREAS, optionText, tzs } from '#/lib/format'
 import { eg, useT } from '#/lib/i18n'
 import { ROUGH_M, asPin, distance, pinLink, readMapLink, type Pin } from '#/lib/location'
+import { useChange } from '#/lib/motion'
 import { useHumanCheck } from '#/lib/turnstile'
 
 const BUYER_KEY = 'shopi_buyer'
@@ -156,6 +159,17 @@ export function CheckoutView({
   const off = applied ? discountOff(applied, subtotal) : 0
   const total = subtotal - off
 
+  const page = useRef<HTMLElement>(null)
+  // The buyer just used a code: it is cut out, and the total turns when what it takes off has fallen into the sum.
+  const [cutting, setCutting] = useState(false)
+  useChange(off, (now, before) => {
+    if (now && !before && cutting) page.current?.querySelectorAll<HTMLElement>('[data-coupon]').forEach((c) => cutCoupon(c, c.parentElement!.querySelector('[data-off]')))
+  })
+  // A line taken out folds away and the page closes behind it; a discount's row opens the receipt by its own height.
+  useFold(page, `${lines.map((l) => l.key).join()}|${off > 0 ? applied?.code : ''}`)
+  const toPay = useAfter(total, cutting && off > 0 ? COUPON_LANDS : 0)
+  useChange(error, (now) => now && page.current?.querySelectorAll('button[form]').forEach(shake))
+
   const notAvailable = bagCode
     ? t('Something in this bag is no longer available. Ask {shop} for a new link.', { shop: shop.name })
     : null
@@ -176,11 +190,11 @@ export function CheckoutView({
   }
 
   const bag = (
-    <section className="card overflow-hidden">
+    <section data-paper="bag" className="card overflow-hidden">
       <CardHead title={t('Your bag')} right={<span className="meta">{t(count === 1 ? '{n} item' : '{n} items', { n: count })}</span>} className="px-5 pt-4 pb-1" />
-      <div className="divide-y divide-line">
+      <div className="relative divide-y divide-line">
         {lines.map((l) => (
-          <div key={l.key} className="flex items-center gap-3 px-5 py-3.5">
+          <div key={l.key} data-line={l.key} className="flex items-center gap-3 px-5 py-3.5">
             <Img size="thumb" k={l.image} alt={l.name} className={`h-[68px] w-14 shrink-0 rounded-12 ${l.problem ? 'opacity-50' : ''}`} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-14 font-medium">{l.name}</p>
@@ -201,7 +215,7 @@ export function CheckoutView({
                 >
                   {l.qty === 1 ? <Trash2 size={14} strokeWidth={1.75} /> : <Minus size={14} strokeWidth={1.75} />}
                 </button>
-                <span className="tnum w-5 text-center text-14 font-medium">{l.qty}</span>
+                <Roll className="tnum w-5 text-center text-14 font-medium">{l.qty}</Roll>
                 <button
                   type="button"
                   className="flex h-full w-9 items-center justify-center text-ink-2 disabled:text-faint"
@@ -229,56 +243,62 @@ export function CheckoutView({
           applied={applied}
           subtotal={subtotal}
           onApply={(rule) => {
+            setCutting(true)
             setApplied(rule)
             setError('')
           }}
           onRemove={() => {
+            page.current?.querySelectorAll<HTMLElement>('[data-coupon]').forEach(fallAway)
+            setCutting(false)
             setApplied(null)
             forgetCode(shop.id)
           }}
         />
       )}
-      <div className="receipt px-5 pt-5 pb-6">
+      <div data-part="receipt" data-hold className="receipt px-5 pt-5 pb-6">
         <div className="space-y-2.5 text-14">
-          <Row label={t('Items ({n})', { n: count })} value={tzs(subtotal)} />
-          {off > 0 && applied && <Row label={t('Discount ({code})', { code: applied.code })} value={`−${tzs(off)}`} />}
-          <Row label={t('Delivery')} value={t('Agreed on WhatsApp')} quiet />
+          <Row part="items" label={t('Items ({n})', { n: count })} value={tzs(subtotal)} />
+          {off > 0 && applied && <Row part="off" label={t('Discount ({code})', { code: applied.code })} value={`−${tzs(off)}`} />}
+          <Row part="delivery" label={t('Delivery')} value={t('Agreed on WhatsApp')} quiet />
         </div>
-        <div className="receipt-rule mt-4 flex items-baseline justify-between pt-4">
+        <div data-part="total" className="receipt-rule mt-4 flex items-baseline justify-between pt-4">
           <span className="text-15 font-medium">{t('Total')}</span>
-          <span className="font-mono text-20 font-medium tracking-tight">{tzs(total)}</span>
+          <Roll className="font-mono text-20 font-medium tracking-tight">{tzs(toPay)}</Roll>
         </div>
       </div>
-      <div ref={check.slot} />
-      <ErrorText>{error || blocked}</ErrorText>
-      <button form={FORM_ID} className="btn btn-shop btn-lg w-full" disabled={busy || demo || !!blocked || (!canLipa && !canCod)}>
-        {demo ? t('Orders are off in this demo shop') : busy ? t('Placing your order') : t('Place order')}
-      </button>
-      {foot && <p className="text-center text-13 leading-5 text-muted">{foot}</p>}
-      <p className="flex items-start justify-center gap-2 text-center text-13 leading-5 text-muted">
-        <ShieldCheck size={16} strokeWidth={1.75} className="mt-0.5 shrink-0" />
-        {t('You pay the seller directly. Shopi never holds your money.')}
-      </p>
-      <p className="text-center text-12 leading-5 text-muted">
-        {t('Your details go to {shop} to deliver your order.', { shop: shop.name })}{' '}
-        <Link to="/privacy" className="underline decoration-line-strong underline-offset-4 hover:text-ink">
-          {t('Privacy')}
-        </Link>
-      </p>
+      <div data-part="order" className="space-y-4">
+        <div ref={check.slot} />
+        <ErrorText>{error || blocked}</ErrorText>
+        <button form={FORM_ID} data-busy={busy || undefined} className="btn btn-shop btn-lg w-full" disabled={busy || demo || !!blocked || (!canLipa && !canCod)}>
+          {demo ? t('Orders are off in this demo shop') : busy ? t('Placing your order') : t('Place order')}
+        </button>
+        {foot && <p className="text-center text-13 leading-5 text-muted">{foot}</p>}
+        <p className="flex items-start justify-center gap-2 text-center text-13 leading-5 text-muted">
+          <ShieldCheck size={16} strokeWidth={1.75} className="mt-0.5 shrink-0" />
+          {t('You pay the seller directly. Shopi never holds your money.')}
+        </p>
+        <p className="text-center text-12 leading-5 text-muted">
+          {t('Your details go to {shop} to deliver your order.', { shop: shop.name })}{' '}
+          <Link to="/privacy" className="underline decoration-line-strong underline-offset-4 hover:text-ink">
+            {t('Privacy')}
+          </Link>
+        </p>
+      </div>
     </div>
   )
 
   return (
     <div className="min-h-dvh bg-page">
       <CheckoutHeader shop={shop} />
-      <main className="mx-auto max-w-[1120px] px-4 pb-16 md:grid md:grid-cols-[minmax(0,1fr)_400px] md:items-start md:gap-12 md:px-10">
+      <main ref={page} className="mx-auto max-w-[1120px] px-4 pb-16 md:grid md:grid-cols-[minmax(0,1fr)_400px] md:items-start md:gap-12 md:px-10">
         <div className="min-w-0">
           <h1 className="title mt-2 mb-6 text-28 md:mt-6 md:mb-8 md:text-40">{title}</h1>
           {intro && <div className="-mt-2 mb-8 md:-mt-4">{intro}</div>}
-          <div className="mb-8 md:hidden">{bag}</div>
+          <div className="relative mb-8 md:hidden">{bag}</div>
 
           <form
             id={FORM_ID}
+            data-part="form"
             className="space-y-8"
             onSubmit={async (e) => {
               e.preventDefault()
@@ -320,6 +340,7 @@ export function CheckoutView({
                 /* ignore */
               }
               if (applied) forgetCode(shop.id)
+              orderPlaced(res.code)
               await onPlaced(res.code)
             }}
           >
@@ -442,15 +463,17 @@ export function CheckoutView({
             </Block>
           </form>
 
-          <div className="mt-10 md:hidden">{summary}</div>
+          <div data-part="sum" className="mt-10 md:hidden">
+            {summary}
+          </div>
           <div className="md:hidden">
             {shop.badge && <MadeWithShopi shopSlug={shop.slug} />}
           </div>
         </div>
 
         <aside className="hidden space-y-4 md:sticky md:top-6 md:block">
-          {bag}
-          {summary}
+          <div className="relative">{bag}</div>
+          <div data-part="side">{summary}</div>
         </aside>
       </main>
     </div>
@@ -639,7 +662,7 @@ function DiscountField({
   if (applied) {
     const short = applied.min_order != null && subtotal < applied.min_order
     return (
-      <div className="flex items-center gap-3 rounded-16 bg-card px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-line)]">
+      <div data-coupon className="relative z-1 flex items-center gap-3 rounded-16 bg-card px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-line)]">
         <TicketPercent size={18} strokeWidth={1.75} className="shrink-0 text-ink-2" />
         <div className="min-w-0 flex-1">
           <p className="code truncate text-14">{applied.code}</p>
@@ -718,11 +741,13 @@ function Block({ title, sub, children }: { title: string; sub?: string; children
   )
 }
 
-function Row({ label, value, quiet = false }: { label: string; value: string; quiet?: boolean }) {
+function Row({ label, value, part, quiet = false }: { label: string; value: string; part: string; quiet?: boolean }) {
   return (
-    <div className="flex items-baseline justify-between gap-4">
+    <div data-part={part} className="flex items-baseline justify-between gap-4">
       <span className="text-ink-2">{label}</span>
-      <span className={`font-mono text-13 ${quiet ? 'text-muted' : 'text-ink'}`}>{value}</span>
+      <span data-off={part === 'off' ? '' : undefined} className={`font-mono text-13 ${quiet ? 'text-muted' : 'text-ink'}`}>
+        <Roll>{value}</Roll>
+      </span>
     </div>
   )
 }

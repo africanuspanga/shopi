@@ -2,6 +2,7 @@ import { Link, useRouteContext } from '@tanstack/react-router'
 import { Bell, Check } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { WhatsAppMark } from '#/components/brand-icons'
+import { ring } from '#/components/shop-motion'
 import { CardHead, ErrorText, Field, Img, Sheet } from '#/components/ui'
 import { askStockAlert, doneStockAlert, type StockAlert } from '#/lib/api/alerts'
 import type { PublicProduct, PublicShop } from '#/lib/api/store'
@@ -112,7 +113,7 @@ export function NotifySheet({
       {done ? (
         <div className="fade">
           <p className="mt-6 flex items-start gap-3 rounded-16 bg-page px-4 py-4 text-15 leading-relaxed">
-            <Check size={18} strokeWidth={2.25} className="mt-0.5 shrink-0 text-ok" />
+            <Bell ref={ring} size={18} strokeWidth={1.75} className="mt-0.5 shrink-0 origin-top overflow-visible" />
             {t('{shop} will message you on WhatsApp when {what} is back.', { shop: shop.name, what })}
           </p>
           <button type="button" className="btn btn-lg mt-5 w-full" onClick={onClose}>
@@ -183,7 +184,7 @@ export function WaitingCard({ product, alerts: initial }: { product: { id: strin
                 {/* The time sits by the number, so the second line has room for the option and where it stands on a phone. */}
                 <p className="flex items-baseline gap-2">
                   <span className="code truncate text-14">{localPhone(a.phone)}</span>
-                  <span className="meta shrink-0">{timeAgo(a.created_at, lang)}</span>
+                  <span className="meta shrink-0" suppressHydrationWarning>{timeAgo(a.created_at, lang)}</span>
                 </p>
                 <p className="mt-0.5 flex items-center gap-1.5 text-13 text-muted">
                   <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${a.back ? 'bg-ok' : 'bg-faint'}`} />

@@ -1,0 +1,215 @@
+/* Motion shared by every screen (DESIGN.md, "Motion"). Hover rules go inside @media (hover: hover). */
+
+/* Browsers from before linear() (Safari under 17.2, Chrome under 113) get the same movements on plain curves; without this
+   a transition that names a spring would be dropped whole. */
+@supports not (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-snap: cubic-bezier(0.3, 1.4, 0.5, 1);
+    --ease-land: cubic-bezier(0.3, 1.5, 0.5, 1);
+    --ease-swing: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+/* A sheet has weight: it comes all the way up from the edge, runs a few pixels past and drops back (`Sheet`, ui.tsx). The
+   strip under it is what shows while it stands those pixels too high. From md up it is a card laid on the page. */
+.sheet-frame {
+  animation: sheet-in 460ms backwards;
+}
+.sheet-shade {
+  animation: fade 260ms linear backwards;
+}
+@keyframes sheet-in {
+  0% {
+    transform: translateY(100%);
+    animation-timing-function: cubic-bezier(0.16, 0.84, 0.36, 1);
+  }
+  64% {
+    transform: translateY(-7px);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.35, 1);
+  }
+  100% {
+    transform: none;
+  }
+}
+@media (width < 48rem) {
+  .sheet-frame::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -40px;
+    height: 41px;
+    background: var(--color-card);
+  }
+}
+@media (width >= 48rem) {
+  .sheet-frame {
+    animation: sheet-laid 380ms backwards;
+  }
+}
+@keyframes sheet-laid {
+  0% {
+    opacity: 0;
+    transform: translateY(26px) scale(0.96);
+    animation-timing-function: cubic-bezier(0.16, 0.84, 0.36, 1);
+  }
+  45% {
+    opacity: 1;
+  }
+  64% {
+    transform: translateY(-3px) scale(1.004);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.35, 1);
+  }
+  100% {
+    transform: none;
+  }
+}
+/* Held by its top: the handle is what the finger has. */
+.sheet-bar {
+  transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out);
+}
+.sheet-frame[data-held] .sheet-bar {
+  transform: scaleX(1.35);
+  background: var(--color-faint);
+}
+
+/* A toast is tossed up from the edge and falls back out of sight. */
+.toast {
+  animation: toast-in 460ms backwards;
+}
+.toast-out {
+  animation: toast-out 180ms cubic-bezier(0.5, 0, 0.9, 0.6) both;
+}
+@keyframes toast-in {
+  0% {
+    opacity: 0;
+    transform: translateY(72px) scale(0.92);
+    animation-timing-function: cubic-bezier(0.16, 0.8, 0.4, 1);
+  }
+  30% {
+    opacity: 1;
+  }
+  56% {
+    transform: translateY(-9px) scale(1);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.6, 1);
+  }
+  82% {
+    transform: translateY(2px);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(44px) scale(0.96);
+  }
+}
+
+/* The check that says "done" is drawn by hand, left to right: on a button that says Copied, in a toast. */
+.btn > .lucide-check,
+.toast .lucide-check,
+.tick {
+  animation: tick 240ms cubic-bezier(0.3, 0, 0.3, 1) backwards;
+}
+@keyframes tick {
+  from {
+    clip-path: inset(-10% 76% -10% -10%);
+  }
+  to {
+    clip-path: inset(-10%);
+  }
+}
+
+/* Copied words are marked, held and let go (`Picked`). */
+.picked {
+  position: absolute;
+  inset: 0 auto 0 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: inherit;
+  border-radius: 4px;
+  animation: picked 1080ms both;
+}
+@keyframes picked {
+  0% {
+    clip-path: inset(0 100% 0 0);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1);
+  }
+  28% {
+    clip-path: inset(0);
+  }
+  70% {
+    clip-path: inset(0);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.4, 1);
+  }
+  100% {
+    clip-path: inset(0 0 0 100%);
+  }
+}
+
+/* The figures of a till (`roll` in lib/motion.ts): the new figure holds its place unseen while the wheels turn over it. */
+[data-rolling] {
+  position: relative;
+  -webkit-text-fill-color: transparent;
+}
+.roll {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  -webkit-text-fill-color: currentcolor;
+  mask-image: linear-gradient(transparent, #000 16%, #000 84%, transparent);
+}
+.roll > span {
+  position: absolute;
+  inset: 0 auto;
+  text-align: center;
+  white-space: pre;
+}
+.roll span span {
+  display: block;
+}
+
+/* The chosen chip: one black pill that slides to the chip tapped (`Chips`). */
+.chips {
+  position: relative;
+}
+.chips-over {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 1;
+  display: flex;
+  gap: 8px;
+  background: var(--color-ink);
+  pointer-events: none;
+}
+.chips-over > .chip {
+  color: #fff;
+  background: none;
+  box-shadow: none;
+}
+.chips[data-sliding] > .chip {
+  transition: none;
+}
+.chips[data-sliding=""] > .chip {
+  color: var(--color-ink-2);
+  background: var(--color-card);
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-frame,
+  .sheet-shade,
+  .toast,
+  .toast-out,
+  .btn > .lucide-check,
+  .toast .lucide-check,
+  .tick {
+    animation: none;
+  }
+  .picked {
+    display: none;
+  }
+}

@@ -68,7 +68,7 @@ function BagDetail() {
         back="/app/bags"
         title={b.name ? t('Bag for {name}', { name: b.name }) : t('Bag link')}
         sub={
-          <span className="flex items-center gap-2">
+          <span className="flex items-center gap-2" suppressHydrationWarning>
             <BagPill state={b.state} />
             {when && <span aria-hidden>·</span>}
             {when}

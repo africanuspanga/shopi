@@ -1,9 +1,10 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { ArrowRight, Banknote, BellRing, ChartColumn, Check, ChevronDown, CircleCheck, CircleHelp, Footprints, Languages, Link2, MapPin, MessageCircleQuestion, Palette, Plus, QrCode, Ruler, ShieldCheck, Smartphone, Star, Tag, Wallet } from 'lucide-react'
+import { ArrowRight, Banknote, BellRing, ChartColumn, Check, CircleHelp, Footprints, Languages, Link2, MapPin, MessageCircleQuestion, Palette, Plus, QrCode, Ruler, ShieldCheck, Smartphone, Star, Tag, Wallet } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { WhatsAppIcon } from '#/components/brand-icons'
 import { FloatingNav, NavCenter, NavTab } from '#/components/floating-nav'
-import { BioPreview, LinkPreview, MiniStore, NewOrderCard, OrderPreview, PaymentSlip, Phone, ProductPreview, SmsBubble } from '#/components/showcase'
+import { Answers, CheckedSlip, ClosingMark, Till } from '#/components/landing-motion'
+import { BioPreview, LinkPreview, OrderPreview, ProductPreview, ShopStory, SmsBubble } from '#/components/showcase'
 import { LangSwitch, Wordmark, useEntrance } from '#/components/ui'
 import { REF_COOKIE } from '#/lib/host'
 import { useLang, useT } from '#/lib/i18n'
@@ -91,14 +92,14 @@ function Nav({ start, signedIn, hasShop }: { start: string; signedIn: boolean; h
         <Link to="/" aria-label="Shopi" className="shrink-0">
           <Wordmark className="h-[22px] w-auto md:h-[24px]" />
         </Link>
-        <nav className="mx-auto hidden items-center gap-1 text-14 text-ink-2 md:flex" aria-label={t('Sections')}>
+        <nav className="mx-auto hidden items-center whitespace-nowrap text-14 text-ink-2 md:flex lg:gap-1" aria-label={t('Sections')}>
           {links.map(([href, label]) => (
-            <a key={href} href={href} className="rounded-full px-3.5 py-2 transition-colors hover:bg-page hover:text-ink">
+            <a key={href} href={href} className="rounded-full px-2 py-2 transition-colors hover:bg-page hover:text-ink lg:px-3.5">
               {label}
             </a>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-1 md:ml-0">
+        <div className="ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap md:ml-0">
           <LangSwitch />
           {signedIn ? (
             <Link to={start} className="rounded-full px-4 py-2 text-14 font-medium text-ink-2 transition-colors hover:text-ink md:hidden">
@@ -187,11 +188,11 @@ function HeroVisual() {
   const rise2 = useEntrance('rise-2')
   return (
     <div className={`${rise2} relative mx-auto h-[600px] w-full max-w-[360px] sm:h-[680px] sm:max-w-[560px]`}>
-      <Phone className="absolute top-0 left-1/2 h-[600px] w-[300px] -translate-x-1/2 sm:h-[660px] sm:w-[328px]">
-        <MiniStore />
-      </Phone>
-      <NewOrderCard className="absolute top-[300px] -left-2 hidden sm:block lg:-left-12" />
-      <PaymentSlip className="absolute -right-2 bottom-[120px] hidden sm:block lg:-right-10" />
+      <ShopStory
+        phone="absolute top-0 left-1/2 h-[600px] w-[300px] -translate-x-1/2 sm:h-[660px] sm:w-[328px]"
+        order="absolute top-[118px] -left-2 lg:-left-12 xl:-left-7"
+        slip="absolute top-[584px] -right-2 lg:-right-6 min-[86.25rem]:-right-20"
+      />
     </div>
   )
 }
@@ -212,11 +213,12 @@ function Steps() {
           <H2>{t('Three steps to your first order')}</H2>
           <Lead>{t('No website, no developer, no laptop. You set it up on your phone, the same day.')}</Lead>
         </div>
-        <ol className="mt-12 grid gap-4 md:mt-16 md:grid-cols-3 md:gap-5">
+        {/* Three across only from lg: on an upright iPad each column was 216 px and the pictures fell to pieces. */}
+        <ol className="mt-12 grid gap-4 md:mt-16 md:gap-5 lg:grid-cols-3">
           {steps.map((s, i) => (
-            <li key={s.title} className="flex flex-col rounded-28 bg-card p-3">
-              <div className="flex h-[220px] items-center justify-center rounded-20 bg-page px-5">{s.visual}</div>
-              <div className="px-4 pt-6 pb-5">
+            <li key={s.title} className="flex flex-col rounded-28 bg-card p-3 md:flex-row md:items-center lg:flex-col lg:items-stretch">
+              <div className={`flex h-[220px] items-center justify-center rounded-20 bg-page px-5 md:w-[340px] md:shrink-0 lg:w-auto ${i === 1 ? 'overflow-clip' : ''}`}>{s.visual}</div>
+              <div className="px-4 pt-6 pb-5 md:px-6 lg:px-4">
                 <p className="meta">{t('Step {n}', { n: i + 1 })}</p>
                 <h3 className="title mt-2 text-20">{s.title}</h3>
                 <p className="mt-2 text-15 leading-relaxed text-ink-2">{s.body}</p>
@@ -262,20 +264,7 @@ function Payments() {
             <div className="mt-3">
               <SmsBubble />
             </div>
-            <div className="mt-6 rounded-20 bg-card p-6 text-ink">
-              <div className="flex items-baseline justify-between">
-                <p className="text-15 font-semibold">{t('Shopi checked it')}</p>
-                <p className="code text-12 text-muted">#HAN8RG</p>
-              </div>
-              <ul className="mt-4 space-y-3 text-14">
-                {[t('Amount matches the order'), t('Paid to your shop’s name'), t('Transaction never used before')].map((x) => (
-                  <li key={x} className="flex items-center gap-3">
-                    <CircleCheck size={18} strokeWidth={1.75} className="shrink-0 text-ok" /> {x}
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-6 flex h-12 items-center justify-center rounded-full bg-ink text-15 font-medium text-white">{t('Payment received')}</div>
-            </div>
+            <CheckedSlip />
           </div>
         </Container>
       </div>
@@ -412,7 +401,7 @@ function Pricing({ start }: { start: string }) {
               <div className={`rounded-20 p-6 md:p-8 ${i === 1 ? 'bg-white/[0.08]' : 'bg-page'}`}>
                 <p className="title text-20">{t(p.name)}</p>
                 <p className={`mt-1 text-15 ${i === 1 ? 'text-white/70' : 'text-ink-2'}`}>{t(p.lead)}</p>
-                <PlanPrice plan={p} dark={i === 1} className="mt-5" />
+                <PlanPrice plan={p} dark={i === 1} className="mt-5" figure={<Till price={p.price} />} />
               </div>
               <PlanItems plan={p} dark={i === 1} className="flex-1 px-6 pt-6 md:px-8" />
               <div className="p-6 md:p-8">
@@ -438,7 +427,7 @@ function Pricing({ start }: { start: string }) {
 
 function Faq() {
   const t = useT()
-  const qs = [
+  const qs: [string, string][] = [
     [
       t('What does Shopi cost?'),
       [
@@ -458,17 +447,7 @@ function Faq() {
     <section id="faq" className="scroll-mt-24 py-20 md:py-28">
       <Container className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-20">
         <H2>{t('Good to know')}</H2>
-        <div className="border-t border-line">
-          {qs.map(([q, a]) => (
-            <details key={q} className="group border-b border-line">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-6 text-17 font-medium md:text-17 [&::-webkit-details-marker]:hidden">
-                {q}
-                <ChevronDown size={20} strokeWidth={1.75} className="shrink-0 text-muted transition-transform duration-200 group-open:rotate-180" />
-              </summary>
-              <p className="-mt-2 max-w-[60ch] pb-6 text-15 leading-relaxed text-ink-2">{a}</p>
-            </details>
-          ))}
-        </div>
+        <Answers items={qs} />
       </Container>
     </section>
   )
@@ -556,7 +535,7 @@ function Finale({ start, startLabel, signedIn }: { start: string; startLabel: st
             <p>{t('Shopi never holds buyers’ money. Sellers are paid directly.')}</p>
           </div>
           <div aria-hidden className="px-4 pt-6 pb-4 md:px-10 md:pt-10 md:pb-10">
-            <Wordmark className="block h-auto w-full text-white" title="" />
+            <ClosingMark />
           </div>
         </footer>
       </div>

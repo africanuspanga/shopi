@@ -1,7 +1,8 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { ArrowDown, ArrowUp, Layers, PenLine, Plus, Share2 } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { CollectionCover } from '#/components/collections'
+import { useShuffle } from '#/components/shop-motion'
 import { ShareActions, prettyUrl } from '#/components/share'
 import { Empty, Page, Sheet, TopBar } from '#/components/ui'
 import { listCollections, orderCollections, type CollectionRow } from '#/lib/api/collections'
@@ -25,6 +26,8 @@ function Collections() {
   const [order, setOrder] = useState<string[] | null>(null)
   const list = order ? order.flatMap((id) => loaded.filter((c) => c.id === id)) : loaded
   const [sharing, setSharing] = useState<CollectionRow | null>(null)
+  const cards = useRef<HTMLDivElement>(null)
+  useShuffle(cards, list.map((c) => c.id).join())
   const urlOf = (c: CollectionRow) => `${origin}/${shop.slug}/c/${c.slug}`
 
   async function move(i: number, by: -1 | 1) {
@@ -61,9 +64,9 @@ function Collections() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
+        <div ref={cards} className="relative grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
           {list.map((c, i) => (
-            <section key={c.id} className="card flex gap-4 p-4 md:p-5">
+            <section key={c.id} data-id={c.id} className="card flex gap-4 p-4 md:p-5">
               <Link to="/app/collections/$id" params={{ id: c.id }} className="shrink-0" aria-label={t('Edit {name}', { name: c.name })}>
                 <CollectionCover images={c.images} className="h-[104px] w-[104px] md:h-[120px] md:w-[120px]" />
               </Link>

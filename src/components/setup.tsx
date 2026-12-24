@@ -2,6 +2,7 @@ import { Link, useRouter } from '@tanstack/react-router'
 import { ArrowUpRight, Banknote, Bell, CalendarPlus, Check, ChevronDown, Download, Eye, FileText, ImagePlus, Info, Link2, Loader2, Lock, Plus, QrCode as QrCodeIcon, Search, Share2, ShieldCheck, ShoppingBag, Store, X } from 'lucide-react'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { Take, useLate } from '#/components/app-motion'
 import { WriteBio, WriteItForMe } from '#/components/ai-write'
 import { InstallSheet, UnblockSteps } from '#/components/phone-app'
 import { QrCode } from '#/components/qr'
@@ -109,6 +110,7 @@ export function ShopScreen({
   bare?: boolean
 }) {
   const t = useT()
+  const late = useLate()
   // Nothing is chosen for the seller at step 1, so until they tap a kind the screen shows none.
   const category = shop.category ? t(ALL_CATEGORIES.find((c) => c.id === shop.category)?.label ?? 'Other') : ''
   const bills = kind === 'invoices' && !services
@@ -121,11 +123,15 @@ export function ShopScreen({
       {bio ?? (shop.bio ? <p className="text-14 leading-relaxed text-ink-2">{shop.bio}</p> : null)}
       {(category || payment) && (
         <div className="mt-3 flex flex-wrap gap-2 first:mt-0">
-          {category && <span className="flex min-h-9 items-center rounded-full bg-page px-3.5 text-13 text-ink-2">{category}</span>}
+          {category && (
+            <Take key={category} late={late} className="flex min-h-9 items-center rounded-full bg-page px-3.5 text-13 text-ink-2">
+              {category}
+            </Take>
+          )}
           {payment && (
-            <span className="flex min-h-9 items-center gap-2 rounded-16 bg-page px-3.5 py-2 text-13 leading-[18px] text-ink-2">
+            <Take late={late} className="flex min-h-9 items-center gap-2 rounded-16 bg-page px-3.5 py-2 text-13 leading-[18px] text-ink-2">
               <Banknote size={16} strokeWidth={1.75} className="shrink-0" /> {payment}
-            </span>
+            </Take>
           )}
         </div>
       )}
@@ -134,12 +140,14 @@ export function ShopScreen({
   const items = services ? (
     <ul className="space-y-2">
       {named.slice(0, 4).map((v, i) => (
-        <li key={i} className="flex items-center gap-3 rounded-14 bg-page px-3.5 py-3">
+        <li key={i}>
+          <Take late={late} className="flex items-center gap-3 rounded-14 bg-page px-3.5 py-3">
           <span className="min-w-0 flex-1">
             <span className="block truncate text-15 font-medium">{v.name}</span>
             <span className="block truncate text-13 text-muted">{[v.duration ? durationText(t, v.duration) : '', servicePrice(t, v)].filter(Boolean).join(' · ') || '—'}</span>
           </span>
           <span className="flex h-9 shrink-0 items-center rounded-full bg-ink px-4 text-13 font-medium text-white">{t('Book')}</span>
+          </Take>
         </li>
       ))}
       {!named.length && !live && <li className="flex min-h-16 items-center justify-center rounded-14 border border-dashed border-line-strong px-3 text-13 font-medium text-ink-2">{t('Your first service')}</li>}
@@ -163,7 +171,9 @@ export function ShopScreen({
     // One product is shown larger: at half the width, half of the screen was empty white.
     <div className="w-2/3">
       {first.image ? (
-        <ProductTile p={first} />
+        <Take key={first.image} late={late} how="drop" className="block">
+          <ProductTile p={first} />
+        </Take>
       ) : (
         <>
           <div className={tile}>
@@ -802,6 +812,7 @@ export function LiveStep({
   services,
   ai,
   bar,
+  opening = false,
   onAddFirst,
 }: {
   shop: SetupShop
@@ -809,6 +820,8 @@ export function LiveStep({
   services?: PreviewService[]
   ai: boolean
   bar: ReactNode
+  /** The seller has just got here: the shutter goes up on the link card. */
+  opening?: boolean
   /** The seller skipped the first product (or service): the way back to add it, the main thing to do on this screen. */
   onAddFirst?: () => void
 }) {
@@ -875,6 +888,8 @@ export function LiveStep({
       <ShopLinkCard
         className="mt-6"
         shop={shop}
+        shutter={opening}
+        build={opening ? 1280 : undefined}
         onQr={() => setQrOpen(true)}
         top={
           // The real shop, in a new tab: what a buyer who taps the link sees.
@@ -1000,12 +1015,20 @@ export function LiveShop({ shop, products, services, ai, frame = false, bare = f
   const t = useT()
   const router = useRouter()
   const [open, setOpen] = useState(false)
+  const [used, setUsed] = useState(false)
   const [bio, setBio] = useState(shop.bio)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const page = hasPage(shop.kind)
   const slot = (
-    <button type="button" onClick={() => setOpen(true)} className="group block w-full text-left">
+    <button
+      type="button"
+      onClick={() => {
+        setUsed(true)
+        setOpen(true)
+      }}
+      className="group block w-full text-left"
+    >
       {shop.bio ? (
         <span className="text-14 leading-relaxed text-ink-2 underline decoration-line-strong decoration-dashed underline-offset-4 group-hover:decoration-ink">{shop.bio}</span>
       ) : (
@@ -1057,7 +1080,8 @@ export function LiveShop({ shop, products, services, ai, frame = false, bare = f
   return (
     <>
       <ShopScreen live frame={frame} bare={bare} kind={shop.kind} shop={previewShop(shop)} products={products} services={services} bio={slot} />
-      {open && createPortal(sheet, document.body)}
+      {/* Drawn from the first opening on, so it can leave as it came. */}
+      {used && createPortal(sheet, document.body)}
     </>
   )
 }

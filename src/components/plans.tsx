@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { PLANS, TEMBO_MONTH } from '#/lib/plans'
 import { useT } from '#/lib/i18n'
 
@@ -7,16 +8,17 @@ const money = (n: number) => n.toLocaleString('en-US')
 
 /**
  * A plan's price, the way the founder asked for it (17 Nov): Tembo per year, with what that is a month beside it so it
- * reads as small as it is; Free as TSh 0 with no time limit. `dark` for the ink card.
+ * reads as small as it is; Free as TSh 0 with no time limit. `dark` for the ink card. `figure` draws the same price
+ * another way (the landing's digits that roll).
  */
-export function PlanPrice({ plan, dark = false, className = '' }: { plan: Plan; dark?: boolean; className?: string }) {
+export function PlanPrice({ plan, dark = false, className = '', figure }: { plan: Plan; dark?: boolean; className?: string; figure?: ReactNode }) {
   const t = useT()
   const quiet = dark ? 'text-white/70' : 'text-muted'
   return (
     <div className={className}>
       <p className="flex items-baseline gap-2 whitespace-nowrap">
         <span className="text-17 font-medium md:text-20">TSh</span>
-        <span className="display text-48 md:text-64">{money(plan.price)}</span>
+        <span className="display text-48 md:text-64">{figure ?? money(plan.price)}</span>
         <span className={`text-15 ${quiet}`}>{plan.price ? t('a year') : t('no time limit')}</span>
       </p>
       <p className={`mt-1 text-14 ${quiet}`}>

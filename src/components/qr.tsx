@@ -1,5 +1,5 @@
 import { Download } from 'lucide-react'
-import { Suspense, lazy, useMemo, useState } from 'react'
+import { Suspense, lazy, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { QrShop } from '#/components/qr-sheet'
 import { SHOPI_ORIGIN } from '#/lib/host'
@@ -70,6 +70,9 @@ export function QrCode({ text, className = '', label, brand = false }: { text: s
 export function ShopQr({ shop, className = '', plain = false }: { shop: QrShop; className?: string; plain?: boolean }) {
   const t = useT()
   const [open, setOpen] = useState(false)
+  // Kept once it was opened, so that the sheet can leave the way it came.
+  const used = useRef(false)
+  if (open) used.current = true
   return (
     <div className={`flex items-center gap-4 ${plain ? '' : 'rounded-16 bg-page p-4'} ${className}`}>
       <button type="button" className="shrink-0 rounded-12 transition-transform active:scale-[0.97]" onClick={() => setOpen(true)} aria-label={t('Save or share the QR code')}>
@@ -83,7 +86,7 @@ export function ShopQr({ shop, className = '', plain = false }: { shop: QrShop; 
         </button>
       </div>
       {/* On the page's body: inside the Info sheet, its animated frame would otherwise hold this sheet inside it. */}
-      {open &&
+      {used.current &&
         createPortal(
           <Suspense fallback={null}>
             <QrCardSheet open={open} onClose={() => setOpen(false)} shop={shop} who="buyer" />

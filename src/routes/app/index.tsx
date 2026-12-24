@@ -1,11 +1,12 @@
 import { Link, createFileRoute, redirect, useRouteContext, useRouter } from '@tanstack/react-router'
 import { ArrowRight, ArrowUpRight, ChartColumn, Check, ChevronRight, Copy, FilePlus2, FileSpreadsheet, Gem, Plus, QrCode as QrCodeIcon, ReceiptText, Share2 } from 'lucide-react'
-import { useState } from 'react'
-import { CardHead, Delta, Empty, Img, InvoicePill, LangSwitch, Money, Notice, Page, PageHead, PhoneBar, scrubIndex, Sheet, ShopAvatar, Stat, StatusPill, Toast, useEntrance } from '#/components/ui'
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { CardHead, Delta, Empty, Img, InvoicePill, LangSwitch, Money, Notice, Page, PageHead, PhoneBar, Roll, scrubIndex, Sheet, ShopAvatar, Stat, StatusPill, Toast, useEntrance } from '#/components/ui'
 import { clientTitle, displayNumber, docDate, money, sendText, whatsappTo } from '#/lib/invoice'
 import { markInvoiceSent } from '#/lib/api/invoices'
 import { WhatsAppMark } from '#/components/brand-icons'
 import { BioSteps } from '#/components/setup'
+import { growBars, useRows } from '#/components/app-motion'
 import { PhoneAlertsCard } from '#/components/phone-app'
 import { EmailRow } from '#/components/email'
 import { QrSheet } from '#/components/qr-sheet'
@@ -13,6 +14,7 @@ import { ShopLinkCard } from '#/components/shop-link'
 import { getDashboard } from '#/lib/api/merchant'
 import { shortDay, timeAgo, tzs } from '#/lib/format'
 import { useLang, useT } from '#/lib/i18n'
+import { play, useKept, useStage } from '#/lib/motion'
 import type { PlanState } from '#/lib/plans'
 import { shareLink, useOrigin } from '#/lib/share'
 import { track } from '#/lib/analytics'
@@ -64,6 +66,9 @@ function Dashboard() {
   // without this it kept the card for ever.
   const waiting = !hasOrders && !d.booked
   const vs7 = t('vs the 7 days before')
+  // An order that comes in while the page is open takes its place and moves the others down.
+  const latest = useRef<HTMLDivElement>(null)
+  useRows(latest, d.recent.map((o) => o.id).join())
 
   // Shares from Home count for the shop score's "Your link shared" (a seller_share event).
   async function share() {
@@ -96,6 +101,7 @@ function Dashboard() {
   const linkCard = (
     <ShopLinkCard
       wide
+      build={rise ? 160 : undefined}
       shop={shop}
       onQr={() => setQrOpen(true)}
       note={
@@ -222,7 +228,7 @@ function Dashboard() {
           <section className={`${rise} relative flex min-h-[220px] flex-col overflow-hidden rounded-20 bg-ink p-6 text-white md:p-7 lg:col-span-5`}>
             <p className="text-14 text-white/60">{t('Sales today')}</p>
             <p className="mt-3 text-40 leading-none font-semibold tracking-[-0.04em] [font-stretch:108%] md:text-56">
-              <Money value={d.today.total} cur="text-[0.36em] text-white/50 tracking-normal" />
+              <Money value={d.today.total} cur="text-[0.36em] text-white/50 tracking-normal" keep={`${shop.id}:today`} />
             </p>
             <p className="mt-3 text-14 text-white/60">
               {t(d.today.orders === 1 ? '{n} order today' : '{n} orders today', { n: d.today.orders })}
@@ -239,9 +245,11 @@ function Dashboard() {
             <div className="mt-auto flex items-end justify-between gap-4 border-t border-white/10 pt-5">
               <div>
                 <p className="text-13 text-white/50">{t('Last 7 days')}</p>
-                <p className="mt-1 text-17 font-medium">{tzs(d.sales.total)}</p>
+                <p className="mt-1 text-17 font-medium">
+                  <Roll keep={`${shop.id}:week`}>{tzs(d.sales.total)}</Roll>
+                </p>
               </div>
-              <WeekBars days={d.days} />
+              <WeekBars days={d.days} shop={shop.id} rise={!!rise} />
             </div>
           </section>
 
@@ -281,8 +289,8 @@ function Dashboard() {
           </div>
           <section className="card grid grid-cols-2 lg:col-span-12 lg:grid-cols-4">
             <Stat label={t('Sales')} value={<Money value={d.sales.total} cur="text-[0.62em] text-muted" />} foot={<Delta now={d.sales.total} before={d.prev.total} label={vs7} />} className="border-r border-b border-line p-5 md:p-6 lg:border-b-0" />
-            <Stat label={t('Orders')} value={n(d.counts.all)} foot={<Delta now={d.counts.all} before={d.prev.orders} label={vs7} />} className="border-b border-line p-5 md:p-6 lg:border-r lg:border-b-0" />
-            <Stat label={t('Shop visits')} value={n(d.visits.shop)} foot={<Delta now={d.visits.shop} before={d.prev.visits} label={vs7} />} className="border-r border-line p-5 md:p-6" />
+            <Stat label={t('Orders')} value={<Roll>{n(d.counts.all)}</Roll>} foot={<Delta now={d.counts.all} before={d.prev.orders} label={vs7} />} className="border-b border-line p-5 md:p-6 lg:border-r lg:border-b-0" />
+            <Stat label={t('Shop visits')} value={<Roll>{n(d.visits.shop)}</Roll>} foot={<Delta now={d.visits.shop} before={d.prev.visits} label={vs7} />} className="border-r border-line p-5 md:p-6" />
             <Stat label={t('Visits that ordered')} value={`${conversion}%`} foot={<Delta now={conversion} before={prevConversion} label={vs7} />} className="p-5 md:p-6" />
           </section>
 
@@ -352,10 +360,11 @@ function Dashboard() {
                 />
               </div>
             ) : (
-              <div className="divide-y divide-line border-t border-line">
+              <div ref={latest} className="relative divide-y divide-line border-t border-line">
                 {d.recent.map((o) => (
                   <Link
                     key={o.id}
+                    data-id={o.id}
                     to="/app/orders/$id"
                     params={{ id: o.id }}
                     className="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-x-3 px-6 py-3 transition-colors hover:bg-page md:grid-cols-[44px_minmax(0,1.4fr)_minmax(0,1fr)_140px_120px] md:gap-x-6"
@@ -369,12 +378,12 @@ function Dashboard() {
                       </div>
                       <div className="flex h-6 items-center justify-between gap-3">
                         <StatusPill status={o.status} />
-                        <p className="meta shrink-0">{timeAgo(o.created_at, lang)}</p>
+                        <p className="meta shrink-0" suppressHydrationWarning>{timeAgo(o.created_at, lang)}</p>
                       </div>
                     </div>
                     <div className="hidden min-w-0 md:block">
                       <p className="truncate text-14 font-medium">{o.customer_name || t('Sale recorded by you')}</p>
-                      <p className="meta mt-0.5 truncate">
+                      <p className="meta mt-0.5 truncate" suppressHydrationWarning>
                         #{o.code} · {timeAgo(o.created_at, lang)}
                       </p>
                     </div>
@@ -396,10 +405,14 @@ function Dashboard() {
 }
 
 function TodoRow({ f, count, label, sub, signal = false }: { f: 'check' | 'send' | 'way'; count: number; label: string; sub: string; signal?: boolean }) {
+  const disc = useRef<HTMLSpanElement>(null)
+  const { shop } = useRouteContext({ from: '/app' })
+  // Something more to do is put down on the count; doing it takes it away without a fuss.
+  useKept(`${shop.id}:todo-${f}`, count, (now, was, wait) => now > was && play(disc.current, [{ transform: 'none' }, { transform: 'scale(1.16, 0.8) translateY(3px)', offset: 0.22 }, { transform: 'scale(0.95, 1.08) translateY(-2px)', offset: 0.55 }, { transform: 'none' }], { duration: 420, delay: 120 + wait, easing: 'ease-in-out' }))
   return (
     <Link to="/app/orders" search={{ f }} className="group flex items-center gap-4 rounded-14 px-4 py-3 transition-colors hover:bg-page">
-      <span className={`tnum flex h-11 min-w-11 items-center justify-center rounded-full px-2 text-17 font-semibold ${signal ? 'bg-moto text-ink' : count ? 'bg-ink text-white' : 'bg-well text-muted'}`}>
-        {count}
+      <span ref={disc} className={`tnum flex h-11 min-w-11 items-center justify-center rounded-full px-2 text-17 font-semibold ${signal ? 'bg-moto text-ink' : count ? 'bg-ink text-white' : 'bg-well text-muted'}`}>
+        <Roll keep={`${shop.id}:n-${f}`}>{count}</Roll>
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-14 font-medium">{label}</span>
@@ -411,26 +424,51 @@ function TodoRow({ f, count, label, sub, signal = false }: { f: 'check' | 'send'
 }
 
 
-/** Seven small bars in the dark card: today is orange. */
-function WeekBars({ days }: { days: { day: number; total: number }[] }) {
+/** Seven small bars in the dark card: today is orange. A sale that came in lifts today's from where it stood. */
+function WeekBars({ days, shop, rise }: { days: { day: number; total: number }[]; shop: string; rise: boolean }) {
   const max = Math.max(...days.map((d) => d.total), 1)
+  const row = useRef<HTMLDivElement>(null)
+  const high = days.map((d) => Math.max(8, (d.total / max) * 100))
+  useKept(`${shop}:bars`, high, (now, was, wait) => growBars(row.current?.children, now.map((h, i) => was[i] / h), wait), () => rise && growBars(row.current?.children))
   return (
-    <div className="flex h-10 items-end gap-1" aria-hidden>
+    <div ref={row} className="flex h-10 items-end gap-1" aria-hidden>
       {days.map((d, i) => (
         <span
           key={d.day}
-          className={`w-2 rounded-2 ${i === days.length - 1 ? 'bg-moto' : 'bg-white/25'}`}
-          style={{ height: `${Math.max(8, (d.total / max) * 100)}%` }}
+          className={`w-2 origin-bottom rounded-2 ${i === days.length - 1 ? 'bg-moto' : 'bg-white/25'}`}
+          style={{ height: `${high[i]}%` }}
         />
       ))}
     </div>
   )
 }
 
+const peakOf = (days: { total: number }[]) => Math.max(...days.map((d) => d.total), 1)
+/** The chart's bars stood up once since the page was loaded: from then on they are simply there. */
+let chartStood = false
+
 function SalesChart({ days, total, className = '' }: { days: { day: number; total: number }[]; total: number; className?: string }) {
   const t = useT()
   const lang = useLang()
   const [sel, setSel] = useState(days.length - 1)
+  // The amount rides on top of the bars under a finger or the mouse, and steps off when they leave.
+  const [held, setHeld] = useState(0)
+  const hold = () => setHeld((h) => (h > 0 ? h : 1 - h))
+  const letGo = () => setHeld((h) => (h > 0 ? -h : h))
+  // The bars stand up from their line the first time the chart is scrolled to.
+  const { ref: chart, stage } = useStage<HTMLElement>(0.45)
+  const bars = useRef<HTMLDivElement>(null)
+  const [stood] = useState(() => chartStood)
+  useLayoutEffect(() => {
+    if (stage !== 'go' || stood) return
+    chartStood = true
+    growBars(bars.current?.querySelectorAll('[data-bar]'))
+  }, [stage, stood])
+  useKept(
+    undefined,
+    days.map((d) => Math.max(0.01, d.total / peakOf(days))),
+    (now, was) => growBars(bars.current?.querySelectorAll('[data-bar]'), now.map((h, i) => was[i] / h)),
+  )
   const peak = Math.max(...days.map((d) => d.total), 1)
   // A round step for the axis, so the tallest bar nearly reaches the top line.
   const step = (() => {
@@ -443,10 +481,11 @@ function SalesChart({ days, total, className = '' }: { days: { day: number; tota
   const longDay = (ms: number) => new Date(ms).toLocaleDateString(lang === 'sw' ? 'sw-TZ' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' })
   const chosen = days[sel]
   return (
-    <section className={`card p-6 ${className}`}>
+    <section ref={chart} className={`card p-6 ${className}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <CardHead title={t('Sales, last 7 days')} sub={t('Paid and cash orders, by day')} />
-        <p className="text-right">
+        {/* Its own row on phones: beside the title a longer day's name pushed it down, and the bars with it, under the finger. */}
+        <p className="max-md:basis-full md:text-right">
           <span className="block text-13 text-muted">{sel === days.length - 1 ? t('Today') : longDay(chosen.day)}</span>
           <span className="tnum text-20 font-semibold tracking-[-0.02em]">{tzs(chosen.total)}</span>
         </p>
@@ -459,10 +498,21 @@ function SalesChart({ days, total, className = '' }: { days: { day: number; tota
             </div>
           ))}
           <div
-            className="absolute inset-0 flex touch-pan-y items-end gap-2 md:gap-4"
-            onPointerDown={(e) => e.pointerType !== 'mouse' && setSel(scrubIndex(e, days.length))}
+            ref={bars}
+            className={`absolute inset-0 flex touch-pan-y items-end gap-2 md:gap-4 ${stage === 'wait' && !stood ? 'bars-down' : ''}`}
+            onPointerDown={(e) => {
+              hold()
+              if (e.pointerType !== 'mouse') setSel(scrubIndex(e, days.length))
+            }}
             onPointerMove={(e) => e.pointerType !== 'mouse' && setSel(scrubIndex(e, days.length))}
+            onPointerEnter={hold}
+            onPointerLeave={letGo}
+            onPointerCancel={letGo}
           >
+            {/* A new tag for each touch, so it comes up where the finger is; from there it slides from bar to bar. */}
+            <span key={Math.abs(held)} className="bar-tag tnum" data-on={held > 0 || undefined} aria-hidden style={{ '--i': sel, '--n': days.length, '--h': Math.max(1.5, (chosen.total / top) * 100) } as CSSProperties}>
+              <span className="text-12 font-medium">{compact(chosen.total)}</span>
+            </span>
             {days.map((d, i) => {
               const today = i === days.length - 1
               return (
@@ -476,7 +526,8 @@ function SalesChart({ days, total, className = '' }: { days: { day: number; tota
                   aria-pressed={sel === i}
                 >
                   <span
-                    className={`w-full rounded-t-4 transition-colors ${today ? 'bg-moto' : sel === i ? 'bg-ink' : 'bg-raised group-hover:bg-faint'}`}
+                    data-bar
+                    className={`w-full origin-bottom rounded-t-4 transition-colors ${today ? 'bg-moto' : sel === i ? 'bg-ink' : 'bg-raised group-hover:bg-faint'}`}
                     style={{ height: `${Math.max(1.5, (d.total / top) * 100)}%` }}
                   />
                 </button>
@@ -772,15 +823,29 @@ function useScoreTitle() {
   return (n: number) => (page ? t('Your page is {n}% set up', { n }) : t('Your shop is {n}% set up', { n }))
 }
 
+/** What the score fills: it pours on from the percentage the seller last saw to the one it is now. */
+function ScoreFill({ score }: { score: number }) {
+  const { shop } = useRouteContext({ from: '/app' })
+  const bar = useRef<HTMLDivElement>(null)
+  useKept(`${shop.id}:score`, score, (now, was, wait) => {
+    const left = ((now - was) / now) * -100
+    play(bar.current, [{ transform: `translateX(${left}%)`, easing: 'cubic-bezier(0.5, 0, 0.2, 1)' }, { transform: 'none' }], { duration: 720, delay: 160 + wait, easing: 'linear' })
+  })
+  return <div ref={bar} className="h-full rounded-full bg-ink" style={{ width: `${score}%` }} />
+}
+
 /** "Your shop is 40% set up" with its bar. */
 function ScoreBar({ score, className = '' }: { score: number; className?: string }) {
   const title = useScoreTitle()
+  const { shop } = useRouteContext({ from: '/app' })
   return (
     <div className={`flex items-center gap-3 ${className}`}>
       <div className="h-1.5 max-w-[220px] flex-1 overflow-hidden rounded-full bg-well" role="progressbar" aria-valuenow={score} aria-valuemin={0} aria-valuemax={100} aria-label={title(score)}>
-        <div className="h-full rounded-full bg-ink transition-[width] duration-500" style={{ width: `${score}%` }} />
+        <ScoreFill score={score} />
       </div>
-      <span className="meta shrink-0">{title(score)}</span>
+      <Roll keep={`${shop.id}:score-line`} className="meta shrink-0">
+        {title(score)}
+      </Roll>
     </div>
   )
 }
@@ -813,18 +878,19 @@ function ScoreCard({
   const [all, setAll] = useState(false)
   const [bioHelp, setBioHelp] = useState(false)
   // Every hook before the early return: a share that completes the last item would change the hook count.
-  const owner = useRouteContext({ from: '/app' }).shop.role === 'owner'
+  const { id: shopId, role } = useRouteContext({ from: '/app' }).shop
+  const owner = role === 'owner'
   const title = useScoreTitle()
   if (!next) return null
   const step = nextStep(next, facts, ai, t, { onShare, onBio: () => setBioHelp(true) }, owner)
 
   if (!open)
-    return <Notice className={className} icon={<span className="tnum">{score}%</span>} title={step.title} sub={title(score)} onClick={() => setOpen(true)} />
+    return <Notice className={className} icon={<Roll keep={`${shopId}:score-n`} className="tnum">{`${score}%`}</Roll>} title={step.title} sub={title(score)} onClick={() => setOpen(true)} />
 
   return (
     <section className={`${className} card p-5 md:p-6`}>
       <CardHead
-        title={title(score)}
+        title={<Roll keep={`${shopId}:score-line`}>{title(score)}</Roll>}
         right={
           <button type="button" className="-my-3 -mr-2 flex min-h-11 shrink-0 items-center px-2 text-13 text-muted transition-colors hover:text-ink" aria-expanded={all} onClick={() => setAll(!all)}>
             {all ? t('Hide') : t('See all')}
@@ -832,7 +898,7 @@ function ScoreCard({
         }
       />
       <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-well" role="progressbar" aria-valuenow={score} aria-valuemin={0} aria-valuemax={100}>
-        <div className="h-full rounded-full bg-ink transition-[width] duration-500" style={{ width: `${score}%` }} />
+        <ScoreFill score={score} />
       </div>
       <div className="mt-4 rounded-16 bg-page p-4 md:flex md:items-center md:justify-between md:gap-8 md:p-5">
         <div className="min-w-0">

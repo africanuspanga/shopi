@@ -1,5 +1,7 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { BookUser, ChevronRight, FilePlus2, FileText, Settings2 } from 'lucide-react'
+import { useRef } from 'react'
+import { useRows } from '#/components/app-motion'
 import { Chips, Empty, InvoicePill, Notice, Page, TopBar } from '#/components/ui'
 import { getInvoices, type InvoiceListRow } from '#/lib/api/invoices'
 import { useLang, useT } from '#/lib/i18n'
@@ -44,6 +46,8 @@ function Invoices() {
         : show === 'draft'
           ? mine.filter((i) => i.state === 'draft')
           : mine
+  const list = useRef<HTMLUListElement>(null)
+  useRows(list, rows.map((i) => i.id).join())
   const owedText = data.owed.map((o) => money(o.cents, o.currency)).join(' + ')
   const newOne = (
     <Link to="/app/invoices/new" search={tab === 'quote' ? { kind: 'quote' } : {}} className="btn btn-sm h-10">
@@ -130,7 +134,7 @@ function Invoices() {
               <p className="rounded-14 bg-card px-4 py-8 text-center text-14 text-muted">{t('Nothing here.')}</p>
             ) : (
               <section className="card overflow-hidden">
-                <ul className="divide-y divide-line">
+                <ul ref={list} className="relative divide-y divide-line">
                   {rows.map((i) => (
                     <Row key={i.id} i={i} today={data.today} />
                   ))}
@@ -156,7 +160,7 @@ function Row({ i, today }: { i: InvoiceListRow; today: string }) {
       : t('Due {date}', { date: docDate(i.due_day, lang) })
     : docDate(i.issue_day, lang)
   return (
-    <li>
+    <li data-id={i.id}>
       <Link to="/app/invoices/$id" params={{ id: i.id }} className="flex items-center gap-3 px-5 py-4 transition-colors hover:bg-page md:px-6">
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-3">

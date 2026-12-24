@@ -1,6 +1,7 @@
 import { Link, createFileRoute, getRouteApi, useNavigate } from '@tanstack/react-router'
 import { ChevronRight, Plus, ReceiptText, Search, ShoppingBag } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { useRows } from '#/components/app-motion'
 import { Chips, Empty, Page, StatusPill, TopBar } from '#/components/ui'
 import { listOrders } from '#/lib/api/merchant'
 import { PAYMENT_LABEL, timeAgo, tzs, type OrderStatus } from '#/lib/format'
@@ -44,6 +45,10 @@ function Orders() {
       MATCH[filter](o.status) &&
       (!needle || [o.customer_name, o.customer_phone, o.code, o.area].some((v) => v.toLowerCase().includes(needle))),
   )
+
+  // Another filter, a search or an order that comes in: the rows move to their places.
+  const list = useRef<HTMLDivElement>(null)
+  useRows(list, shown.map((o) => o.id).join())
 
   return (
     <Page nav wide>
@@ -116,10 +121,11 @@ function Orders() {
               <span className="text-right">{t('Total')}</span>
               <span>{t('Status')}</span>
             </div>
-            <div className="divide-y divide-line">
+            <div ref={list} className="relative divide-y divide-line">
               {shown.map((o) => (
                 <Link
                   key={o.id}
+                  data-id={o.id}
                   to="/app/orders/$id"
                   params={{ id: o.id }}
                   className="block px-5 py-4 transition-colors hover:bg-page lg:grid lg:grid-cols-[110px_minmax(0,1.3fr)_minmax(0,1fr)_70px_90px_130px_130px] lg:items-center lg:gap-x-6 lg:px-6 lg:py-3.5"
@@ -133,13 +139,13 @@ function Orders() {
                     <div className="mt-1 flex h-6 items-center gap-3">
                       <StatusPill status={o.status} />
                       <p className="min-w-0 flex-1 truncate text-13 text-muted">{o.area || t('No area')}</p>
-                      <p className="meta shrink-0">{timeAgo(o.created_at, lang)}</p>
+                      <p className="meta shrink-0" suppressHydrationWarning>{timeAgo(o.created_at, lang)}</p>
                     </div>
                   </div>
                   {/* Desktop: a table row. */}
                   <div className="hidden lg:block">
                     <p className="code text-13">#{o.code}</p>
-                    <p className="meta mt-0.5">{timeAgo(o.created_at, lang)}</p>
+                    <p className="meta mt-0.5" suppressHydrationWarning>{timeAgo(o.created_at, lang)}</p>
                   </div>
                   <div className="hidden min-w-0 lg:block">
                     <p className="truncate text-14 font-medium">{o.customer_name || t('Sale recorded by you')}</p>

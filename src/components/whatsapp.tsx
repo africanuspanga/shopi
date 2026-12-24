@@ -1,6 +1,7 @@
 import { Check, Copy, Phone } from 'lucide-react'
 import { useState, type MouseEvent } from 'react'
 import { localPhone } from '#/lib/format'
+import { Picked } from '#/components/ui'
 import { useT } from '#/lib/i18n'
 import { inAppBrowser } from '#/lib/push'
 
@@ -68,7 +69,10 @@ export function WhatsAppHelp({ show, phone, text, onSand = false }: { show: bool
       <p className="font-medium text-ink">{t('WhatsApp didn’t open?')}</p>
       <p className="mt-0.5 text-muted">{t('Message this number from your WhatsApp, or call.')}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <span className="code mr-1 text-14 text-ink">{local}</span>
+        <span className="code relative mr-1 text-14 text-ink">
+          {local}
+          <Picked on={copied === 'number'}>{local}</Picked>
+        </span>
         <button type="button" className={small} onClick={() => copy('number', local.replace(/\s/g, ''))}>
           {copied === 'number' ? <Check size={14} strokeWidth={2.25} /> : <Copy size={14} strokeWidth={1.75} />}
           {copied === 'number' ? t('Copied') : t('Copy')}

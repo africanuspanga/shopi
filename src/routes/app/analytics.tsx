@@ -688,7 +688,7 @@ function Links({ a, className }: { a: Analytics; className: string }) {
               <div className="flex items-center gap-2">
                 <p className="min-w-0 flex-1 truncate text-14 font-medium">{x.label ?? x.tag}</p>
                 <button type="button" className="icon-btn h-8 w-8" aria-label={t('Copy link')} onClick={() => copy(x.tag)}>
-                  {copied === x.tag ? <Check size={14} strokeWidth={2.25} /> : <Copy size={14} strokeWidth={1.75} />}
+                  {copied === x.tag ? <Check size={14} strokeWidth={2.25} className="tick" /> : <Copy size={14} strokeWidth={1.75} />}
                 </button>
                 {x.saved && (
                   <button

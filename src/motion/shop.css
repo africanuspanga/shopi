@@ -1,0 +1,375 @@
+/* Movement on the pages buyers use (shop-motion.tsx, lib/photo-travel.ts). Hover rules go inside @media (hover: hover). */
+
+/* ---------- A photo that goes with the buyer from page to page ---------- */
+
+/* The page under it takes taps and scrolls while the photo is still on its way. */
+::view-transition {
+  pointer-events: none;
+}
+/* These two stay where they are, above the photo; the shop's capsule turns into the product's buy bar. */
+html:active-view-transition-type(shop-bars) {
+  [data-shop-bar] {
+    view-transition-name: shop-bar;
+  }
+  [data-floating-nav] > div,
+  [data-buy-bar] {
+    view-transition-name: shop-capsule;
+  }
+}
+html:active-view-transition-type(photo-open, photo-close, photo-buy) {
+  /* The new page is there at once; the old one is wiped off it. Nothing behind either ever shows. */
+  &::view-transition-new(root) {
+    animation: none;
+  }
+  &::view-transition-old(root) {
+    animation: fade 130ms ease-out reverse both;
+    mix-blend-mode: normal;
+    z-index: 1;
+  }
+  &::view-transition-group(shop-bar),
+  &::view-transition-group(shop-capsule) {
+    animation-duration: 260ms;
+    animation-timing-function: var(--ease-out);
+  }
+  &::view-transition-old(shop-bar),
+  &::view-transition-new(shop-bar),
+  &::view-transition-old(shop-capsule),
+  &::view-transition-new(shop-capsule) {
+    animation-duration: 200ms;
+    height: 100%;
+  }
+  /* The photo in the hand is one photo: the picture that was there turns into the next one early on the way. */
+  &::view-transition-old(photo),
+  &::view-transition-new(photo) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    animation-duration: 160ms;
+  }
+  &::view-transition-image-pair(photo) {
+    animation-duration: inherit;
+  }
+}
+html:active-view-transition-type(photo-open) {
+  &::view-transition-group(photo) {
+    animation-duration: 440ms;
+    animation-timing-function: cubic-bezier(0.3, 0.85, 0.2, 1);
+  }
+}
+html:active-view-transition-type(photo-close) {
+  &::view-transition-group(photo) {
+    animation-duration: 400ms;
+    animation-timing-function: cubic-bezier(0.3, 0.9, 0.3, 1.02);
+  }
+}
+html:active-view-transition-type(photo-buy) {
+  &::view-transition-group(photo) {
+    animation-duration: 420ms;
+    animation-timing-function: cubic-bezier(0.35, 0.7, 0.25, 1.06);
+  }
+}
+
+/* ---------- Into the bag ---------- */
+
+.fly {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 39;
+  width: 120px;
+  height: 150px;
+  pointer-events: none;
+  will-change: transform;
+}
+.fly > div {
+  position: absolute;
+  inset: 0;
+}
+.fly > div::before {
+  content: "";
+  position: absolute;
+  inset: 6px 4px -2px;
+  border-radius: 14px;
+  box-shadow: 0 8px 20px rgb(10 10 10 / 0.28);
+}
+.fly img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 13px;
+  object-fit: cover;
+}
+[data-bag] {
+  position: relative;
+  transform-origin: 50% -14px;
+}
+.bag-handle {
+  position: absolute;
+  bottom: calc(100% - 1px);
+  left: 50%;
+  width: 28px;
+  height: 26px;
+  margin-left: -14px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.bag-handle svg {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 28px;
+  height: 14px;
+  overflow: visible;
+  opacity: 0;
+  stroke-width: 3;
+  stroke-linecap: round;
+  transform-origin: 50% 100%;
+}
+
+/* The buy bar's white button grows into Checkout, from where Add to bag was. */
+.bar-grow {
+  animation: bar-grow 380ms cubic-bezier(0.3, 0.9, 0.25, 1) backwards;
+}
+@keyframes bar-grow {
+  from {
+    clip-path: inset(0 0 0 38% round 999px);
+  }
+  to {
+    clip-path: inset(0 round 999px);
+  }
+}
+
+/* Buy on a photo is pressed into it: the photo gives under the finger. */
+.photo-press {
+  transition: transform 320ms var(--ease-snap);
+}
+.group:has(.btn-shop:active) .photo-press {
+  transform: scale(0.985);
+  transition: transform 90ms var(--ease-out);
+}
+
+/* ---------- Choosing ---------- */
+
+.ink-row {
+  position: relative;
+}
+.ink-over {
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  max-width: none;
+  margin: 0 !important;
+  overflow: hidden;
+  outline: none;
+  background: var(--color-ink);
+  pointer-events: none;
+}
+.ink-over *,
+.ink-over [aria-pressed] {
+  color: #fff !important;
+  background: none !important;
+  box-shadow: none !important;
+  transition: none !important;
+}
+/* While the ink is on its way the new choice still waits for it. */
+.ink-row[data-sliding=""] > :not(.ink-over)[aria-pressed="true"]:not([data-soldout="true"]),
+.ink-row[data-sliding=""] > :not(.ink-over) [aria-pressed="true"] {
+  color: var(--color-ink-2);
+  background: var(--color-card);
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  transition: none;
+}
+/* The one it leaves is plain at once. */
+.ink-row[data-sliding] > :not(.ink-over),
+.ink-row[data-sliding] > :not(.ink-over) * {
+  transition: none;
+}
+.ink-row[data-sliding=""] > :not(.ink-over)[aria-pressed="true"] > span {
+  color: inherit;
+}
+
+/* ---------- Tags on strings ---------- */
+
+.tag-hang {
+  transform-origin: 50% 0;
+}
+.tag-string {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 26px;
+  height: 11px;
+  margin-left: -13px;
+  overflow: visible;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 0.5px rgb(10 10 10 / 0.7));
+}
+
+/* ---------- Paper: the bag's lines at checkout ---------- */
+
+.paper-rest {
+  position: absolute;
+  z-index: 0;
+  border: 1px solid var(--color-line);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+  background: var(--color-card);
+  pointer-events: none;
+}
+[data-paper] {
+  position: relative;
+  z-index: 1;
+}
+/* The top of a receipt that is a row shorter than a moment ago: over its white, under its words. */
+[data-hold] {
+  isolation: isolate;
+}
+.paper-lid {
+  position: absolute;
+  inset-inline: 0;
+  z-index: -1;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--color-card);
+  box-shadow:
+    inset 1px 0 0 var(--color-line),
+    inset -1px 0 0 var(--color-line),
+    inset 0 1px 0 var(--color-line);
+  pointer-events: none;
+}
+.folding {
+  overflow: visible;
+  border-bottom-color: transparent;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.fold {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 2;
+  border: 0;
+  overflow-x: clip;
+  pointer-events: none;
+}
+.fold-half {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-card);
+  transform-origin: 50% 0;
+}
+.fold-half::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--color-ink);
+  opacity: 0;
+}
+[data-coupon] .cut-line {
+  position: absolute;
+  inset: auto 10px 0;
+  border-top: 2px dashed var(--color-ink);
+}
+[data-coupon] .cut-tool {
+  position: absolute;
+  bottom: -10px;
+  left: 0;
+  color: var(--color-ink);
+}
+.cut-tool g {
+  transform-origin: 12px 12px;
+}
+
+/* Words on their way to where they count (carry). */
+.carry {
+  position: fixed;
+  z-index: 38;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--color-ink);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.carry-down {
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+
+/* Place order stays down while the order is being saved. */
+.btn[data-busy] {
+  transform: translateY(1px) scale(0.962);
+}
+
+/* ---------- The order's paper and its stamp ---------- */
+
+/* The slot the receipt comes out of: a dark line that shuts when the paper is torn off. */
+.slot {
+  position: relative;
+  clip-path: inset(-5px -8px -40px);
+}
+.slot::before {
+  content: "";
+  position: absolute;
+  inset: -5px -8px auto;
+  z-index: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--color-ink);
+  transition: transform 220ms var(--ease-out);
+}
+.slot-shut::before {
+  transform: scaleX(0);
+}
+.stamp-mark {
+  display: block;
+  padding: 3px 11px 4px;
+  border: 2px solid currentColor;
+  border-radius: 8px;
+  color: var(--color-moto-ink);
+  transform: rotate(-8deg);
+}
+/* The rubber stamp seen from above, with its round grip. */
+.stamper {
+  position: absolute;
+  inset: -4px -6px;
+  z-index: 2;
+  border-radius: 10px;
+  background: var(--color-ink);
+  box-shadow: 0 14px 26px rgb(10 10 10 / 0.3);
+  opacity: 0;
+  pointer-events: none;
+}
+.stamper::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  margin: -12px;
+  border-radius: 999px;
+  background: #35332f;
+  box-shadow: 0 3px 6px rgb(0 0 0 / 0.5);
+}
+
+/* Less movement asked for: everything is where it ends up (the scripts look at the same setting, calm()). */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  .bar-grow {
+    animation: none;
+  }
+  .photo-press,
+  .group:has(.btn-shop:active) .photo-press,
+  .slot::before,
+  .carry-down {
+    transform: none;
+    transition: none;
+  }
+}

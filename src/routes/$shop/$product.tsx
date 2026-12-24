@@ -1,13 +1,14 @@
 import { Link, createFileRoute, getRouteApi, notFound, redirect } from '@tanstack/react-router'
 import { Bell, Check, Minus, Plus, Share2 } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { WhatsAppMark } from '#/components/brand-icons'
 import { ShareActions } from '#/components/share'
 import { AskLink } from '#/components/assistant'
-import { BagButton, OptionChip, Price, ProductCard, ShopFooter, ShopTopBar, Tag, shownPrice } from '#/components/shop'
+import { BagButton, OptionChip, OptionRow, Price, ProductCard, ShopFooter, ShopTopBar, Tag, shownPrice } from '#/components/shop'
 import { NotFound } from '#/components/not-found'
+import { dropInBag, shake, useFlight } from '#/components/shop-motion'
 import { NotifySheet, useAsked } from '#/components/stock-alerts'
-import { Img, Toast, useEntrance } from '#/components/ui'
+import { Img, Roll, Toast, useEntrance } from '#/components/ui'
 import { takeOpenedFrom, track } from '#/lib/analytics'
 import { lineKey, useCart } from '#/lib/cart'
 import { OPTION_KINDS, imgUrl, optionKind, optionText, priceOf, tzs, waLink } from '#/lib/format'
@@ -82,6 +83,7 @@ function ProductPage() {
   const [slide, setSlide] = useState(0)
   const [notify, setNotify] = useState(false)
   const gallery = useRef<HTMLDivElement>(null)
+  useFlight()
   /** "Dress, Colour Red" for an option's own photo, otherwise "Dress, photo 2". */
   const photoAlt = (k: string | null, i: number) => {
     const option = k ? p.sizes?.find((s) => s.image === k) : undefined
@@ -124,12 +126,13 @@ function ProductPage() {
   })
   const chat = useWhatsApp(() => track('whatsapp_click', { shopId: shop.id, productId: p.id, detail: 'product' }))
 
-  function add() {
+  function add(e: MouseEvent<HTMLButtonElement>) {
     if (p.sizes && !chosen) {
       setNeedSize(true)
       document.getElementById('sizes')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
       return
     }
+    dropInBag(gallery.current, e.currentTarget)
     cart.add(lineKey(p.id, size), Math.min(qty, max))
     track('add_to_cart', { shopId: shop.id, productId: p.id, detail: 'page' })
     setAdded(true)
@@ -145,7 +148,8 @@ function ProductPage() {
   }
 
   /** Choosing an option with its own photo brings that photo up. */
-  function choose(label: string) {
+  function choose(label: string, chip: HTMLElement) {
+    if (p.sizes?.find((s) => s.label === label)?.stock === 0) shake(chip)
     setSize(label)
     setNeedSize(false)
     setQty(1)
@@ -187,6 +191,7 @@ function ProductPage() {
           <div className="relative md:sticky md:top-26 md:self-start">
             <div
               ref={gallery}
+              data-hero={p.id}
               className="hide-scroll flex snap-x snap-mandatory overflow-x-auto md:overflow-hidden md:rounded-20"
               onScroll={(e) => {
                 const el = e.currentTarget
@@ -245,7 +250,7 @@ function ProductPage() {
             </nav>
             <h1 className="title mt-2 text-24 md:text-40 lg:text-48">{p.name}</h1>
             <div className="mt-3 flex items-center gap-3">
-              <Price p={shown} size="lg" />
+              <Price key={p.id} p={shown} size="lg" />
               {sale && !soldOut && <Tag hot>−{Math.round((1 - shown.price / shown.compare_price!) * 100)}%</Tag>}
               {soldOut && <Tag>{t('Sold out')}</Tag>}
             </div>
@@ -256,11 +261,11 @@ function ProductPage() {
                   <p className="text-14 font-medium">{chosen ? optionText(t, p.option_name, chosen.label) : t(kind.choose)}</p>
                   {lowStock && chosen && <p className="text-13 text-moto-ink">{t('Only {n} left', { n: left! })}</p>}
                 </div>
-                <div className={`flex flex-wrap gap-2 rounded-20 ${needSize && !chosen ? 'outline-2 outline-offset-[6px] outline-moto' : ''}`}>
+                <OptionRow key={p.id} chosen={size} className={`rounded-20 ${needSize && !chosen ? 'outline-2 outline-offset-[6px] outline-moto' : ''}`}>
                   {p.sizes.map((s) => (
-                    <OptionChip key={s.label} option={s} soldOut={s.stock === 0} selected={size === s.label} onClick={() => choose(s.label)} />
+                    <OptionChip key={s.label} option={s} soldOut={s.stock === 0} selected={size === s.label} onClick={(chip) => choose(s.label, chip)} />
                   ))}
-                </div>
+                </OptionRow>
                 {needSize && !chosen && <p className="mt-3 text-13 text-moto-ink">{t(kind.choose)}</p>}
               </div>
             )}
@@ -280,6 +285,9 @@ function ProductPage() {
               </div>
             )}
 
+            <p role="status" className="sr-only">
+              {added ? t('Added to your bag.') : ''}
+            </p>
             {/* Desktop buttons. Phones use the bar at the bottom. */}
             <div className="mt-8 hidden gap-3 md:flex">
               {!canNotify && <Qty qty={qty} max={max} onChange={setQty} big />}
@@ -376,7 +384,7 @@ function ProductPage() {
 
       {/* Phones: the buy bar is the same floating black capsule as the shop's navigation */}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(12px,env(safe-area-inset-bottom))] md:hidden">
-        <div className="pointer-events-auto mx-auto flex h-[68px] max-w-[440px] items-center gap-1.5 rounded-full bg-ink p-1.5 text-white shadow-[0_0_0_5px_rgb(10_10_10/0.06),0_20px_44px_-14px_rgb(10_10_10/0.6)] ring-1 ring-white/[0.14]">
+        <div data-buy-bar className="pointer-events-auto mx-auto flex h-[68px] max-w-[440px] items-center gap-1.5 rounded-full bg-ink p-1.5 text-white shadow-[0_0_0_5px_rgb(10_10_10/0.06),0_20px_44px_-14px_rgb(10_10_10/0.6)] ring-1 ring-white/[0.14]">
           {added ? (
             <>
               <Link to="/$shop" params={{ shop: shop.slug }} className="fade flex h-full flex-1 items-center justify-center rounded-full px-3 text-14 font-medium text-white/80 transition-colors active:bg-white/10">
@@ -385,7 +393,7 @@ function ProductPage() {
               <Link
                 to="/$shop/checkout"
                 params={{ shop: shop.slug }}
-                className="fade flex h-full flex-[1.4] items-center justify-center gap-2 rounded-full bg-white px-4 text-15 font-medium text-ink transition-transform active:scale-[0.97]"
+                className="bar-grow flex h-full flex-[1.4] items-center justify-center gap-2 rounded-full bg-white px-4 text-15 font-medium text-ink transition-transform active:scale-[0.97]"
               >
                 {t('Checkout')} <span className="tnum text-13 text-ink-2">{tzs(bagTotal)}</span>
               </Link>
@@ -393,7 +401,9 @@ function ProductPage() {
           ) : (
             <>
               <div className="min-w-0 flex-1 pl-4">
-                <p className="tnum truncate text-15 font-semibold">{shown.from ? t('From {price}', { price: tzs(unit) }) : tzs(unit * qty)}</p>
+                <p className="tnum truncate text-15 font-semibold">
+                  <Roll key={p.id}>{shown.from ? t('From {price}', { price: tzs(unit) }) : tzs(unit * qty)}</Roll>
+                </p>
                 <p className="truncate text-12 text-white/55">
                   {p.sizes && !chosen
                     ? soldOut
@@ -449,7 +459,7 @@ function Qty({ qty, max, onChange, big = false }: { qty: number; max: number; on
       <button type="button" aria-label={t('Fewer')} disabled={qty <= 1} className={`flex h-full items-center justify-center text-ink-2 disabled:text-faint ${big ? 'w-12' : 'w-10'}`} onClick={() => onChange(Math.max(1, qty - 1))}>
         <Minus size={16} strokeWidth={1.75} />
       </button>
-      <span className="tnum w-6 text-center text-15 font-medium">{qty}</span>
+      <Roll className="tnum w-6 text-center text-15 font-medium">{qty}</Roll>
       <button type="button" aria-label={t('More')} disabled={qty >= max} className={`flex h-full items-center justify-center text-ink-2 disabled:text-faint ${big ? 'w-12' : 'w-10'}`} onClick={() => onChange(Math.min(max, qty + 1))}>
         <Plus size={16} strokeWidth={1.75} />
       </button>
@@ -457,7 +467,7 @@ function Qty({ qty, max, onChange, big = false }: { qty: number; max: number; on
   )
 }
 
-function AddButton({ label, onAdd, big = false }: { label?: string; onAdd: () => void; big?: boolean }) {
+function AddButton({ label, onAdd, big = false }: { label?: string; onAdd: (e: MouseEvent<HTMLButtonElement>) => void; big?: boolean }) {
   const t = useT()
   return (
     <button type="button" className={`btn btn-shop flex-1 ${big ? 'btn-lg' : 'px-8'}`} onClick={onAdd}>

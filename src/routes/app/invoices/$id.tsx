@@ -1,10 +1,12 @@
 import { Link, createFileRoute, notFound, useNavigate, useRouter } from '@tanstack/react-router'
 import { Check, Copy, FileCheck2, Pencil, Plus, Share2 } from 'lucide-react'
 import { useState } from 'react'
+import { useChange } from '#/lib/motion'
 import { WhatsAppMark } from '#/components/brand-icons'
 import { InvoiceDocument, PdfButton, usePdf } from '#/components/invoice'
 import { AmountInput } from '#/components/invoice-form'
-import { Card, CheckRow, ErrorText, Field, FieldGroup, InvoicePill, Page, Sheet, TopBar } from '#/components/ui'
+import { Stamp } from '#/components/shop-motion'
+import { Card, CheckRow, ErrorText, Field, FieldGroup, InvoicePill, Page, Roll, Sheet, TopBar } from '#/components/ui'
 import {
   decideInvoicePayment, deleteInvoice, getInvoice, invoiceFromQuote, markInvoiceSent, recordInvoicePayment, removeInvoicePayment,
   setInvoiceStatus, type InvoicePayment,
@@ -92,6 +94,9 @@ function InvoicePage() {
     setTimeout(() => setCopied(false), 1600)
     sent()
   }
+  // A payment that settles it stamps it, once the sheet it was recorded in is out of the way.
+  const [stamped, setStamped] = useState<number | null>(null)
+  useChange(state === 'paid', (now) => setStamped(now ? 260 : null))
   const claimed = payments.filter((p) => p.status === 'claimed')
   const done = payments.filter((p) => p.status !== 'claimed')
 
@@ -134,12 +139,22 @@ function InvoicePage() {
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-6">
         <div className="min-w-0 space-y-4 lg:sticky lg:top-8 lg:order-2">
-          <section className="card p-5 md:p-6">
+          <section className="card relative p-5 md:p-6">
+            {/* Paid in full: stamped beside the amount, under the number. */}
+            {isInvoice && state === 'paid' && (
+              <div className="absolute inset-x-0 top-8 h-0 md:top-6">
+                <Stamp key={stamped ?? 0} hit={stamped}>
+                  {t('Paid')}
+                </Stamp>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-3">
               <InvoicePill state={state} />
               <span className="code text-12 text-muted">{number}</span>
             </div>
-            <p className="tnum mt-3 text-32 font-semibold tracking-tight">{money(isInvoice && inv.paid > 0 && balance > 0 ? balance : inv.total, inv.currency)}</p>
+            <p className="tnum mt-3 text-32 font-semibold tracking-tight">
+              <Roll>{money(isInvoice && inv.paid > 0 && balance > 0 ? balance : inv.total, inv.currency)}</Roll>
+            </p>
             <p className="mt-1 text-14 text-ink-2">{head}</p>
             {isInvoice && inv.paid > 0 && balance > 0 && (
               <p className="mt-1 text-13 text-muted">{t('{paid} paid of {total}', { paid: money(inv.paid, inv.currency), total: money(inv.total, inv.currency) })}</p>

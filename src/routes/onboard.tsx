@@ -1,6 +1,7 @@
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
 import { Check, Link2, Loader2, X } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Pour, useStepIn } from '#/components/app-motion'
 import { AuthLayout, StepBar } from '#/components/auth'
 import { LiveShop, LiveStep, LockScreen, OrderNotice, PaymentStep, PhoneAside, PhoneStep, PreviewAside, ProductStep, SetupNext, ShopScreen, StepHead, previewShop, useMoveOn, useStepClock, type PreviewProduct, type PreviewService } from '#/components/setup'
 import { ErrorText, Field, FieldGroup, ShopAvatar, ShopLangChoice, showFirstError } from '#/components/ui'
@@ -88,14 +89,20 @@ function Onboard() {
   const redo = again && shown === 4 && nothingYet
   const step = redo ? 2 : shown
   const onward = redo ? stay : next
-  // The step the page opened on shows at once (it may be drawn by the server); the ones after it rise in.
-  const [opened] = useState(step)
   const goBack = () => {
     if (redo) setAgain(false)
     else setSeen(step - 1)
     window.scrollTo(0, 0)
   }
-  const bar = <StepBar step={step} of={SETUP_STEPS} onBack={data.shop && step > 1 ? goBack : undefined} />
+  const bar = (
+    <Pour step={step}>
+      <StepBar step={step} of={SETUP_STEPS} onBack={data.shop && step > 1 ? goBack : undefined} />
+    </Pour>
+  )
+  // The step the page opened on shows at once (it may be drawn by the server); from there each comes in from its side.
+  const [opened] = useState(step)
+  const screen = useRef<HTMLDivElement>(null)
+  useStepIn(screen, step)
   const { session } = Route.useRouteContext()
   if (!data.shop || step === 1)
     return (
@@ -155,7 +162,7 @@ function Onboard() {
   return (
     <SetupNext.Provider value={onward}>
     <AuthLayout steady topRight={leave} aside={aside}>
-      <div key={step} className={step === opened ? '' : 'rise'}>
+      <div key={step} ref={screen}>
         {bills && step === 2 ? (
           <BillDetailsStep shop={shop} bar={bar} onDoc={onDoc} />
         ) : bills && step === 3 ? (
@@ -179,6 +186,7 @@ function Onboard() {
             services={services}
             ai={data.ai}
             bar={bar}
+            opening={step !== opened}
             onAddFirst={() => {
               setAgain(true)
               window.scrollTo(0, 0)
@@ -500,7 +508,7 @@ function ShopStep({
         </Field>
         {/* Asked in the seller's words: a photographer sells neither "products" nor "services" in their own head. */}
         <FieldGroup label={t('How do customers buy from you?')} radio hint={t('You can add the others later.')}>
-          <div className="grid gap-2 sm:grid-cols-3">
+          <div className="grid gap-2 [overflow-wrap:normal] sm:grid-cols-[repeat(3,minmax(min-content,1fr))]">
             {(
               [
                 ['products', t('They order products')],
