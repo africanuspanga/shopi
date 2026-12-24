@@ -125,7 +125,7 @@ export const RESERVED_PRODUCT_SLUGS = new Set(['checkout', 'p', 'b', 'c', 'bag',
 export const RESERVED_SLUGS = new Set([
   'app', 'admin', 'api', 'img', 'login', 'signup', 'logout', 'onboard', 'discover', 'creators', 'email', 'brand', 'join', 'paused',
   'top-products', 'help', 'about', 'terms', 'privacy', 'data-deletion', 'legal', 'pricing', 'shopi', 'shopitz', 'rizk', 'rizko', 'shop', 'shops',
-  'o', 'bk', 'book', 'booking', 'bookings', 'services', 'order', 'orders', 'static', 'assets', 'favicon.ico', 'robots.txt', 'sitemap.xml',
+  'o', 'bk', 'book', 'booking', 'bookings', 'services', 'order', 'orders', 'invoices', 'invoice', 'quotations', 'static', 'assets', 'favicon.ico', 'robots.txt', 'sitemap.xml',
 ])
 
 /** Every photo has a small copy (600 px) beside it for grids and thumbnails: s/<shop>/<id>.webp → t/<shop>/<id>.webp. */

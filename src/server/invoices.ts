@@ -280,13 +280,11 @@ export type InvoiceShop = {
   theme_color: string | null
   /** The "Made with Shopi" line: shown unless a Tembo shop hid it. */
   badge: boolean
-  /** Tembo (or demo): US dollars. */
-  usd: boolean
   kind: string
   bill: BillSettings | null
 }
 
-type ShopDocRow = Omit<InvoiceShop, 'badge' | 'usd' | 'bill' | 'lang'> & { lang: string; bill: string | null; hide_badge: number; status: string; plan: string; paid_until: number | null }
+type ShopDocRow = Omit<InvoiceShop, 'badge' | 'bill' | 'lang'> & { lang: string; bill: string | null; hide_badge: number; status: string; plan: string; paid_until: number | null }
 
 export async function invoiceShop(shopId: string): Promise<InvoiceShop | null> {
   const r = await first<ShopDocRow>(
@@ -297,5 +295,5 @@ export async function invoiceShop(shopId: string): Promise<InvoiceShop | null> {
   if (!r) return null
   const plan = planState(r)
   const { hide_badge, status: _s, plan: _p, paid_until: _u, bill, lang, ...rest } = r
-  return { ...rest, lang: asLang(lang), bill: parseBill(bill), badge: !(hide_badge && can(plan, 'hideBadge')), usd: can(plan, 'usd') }
+  return { ...rest, lang: asLang(lang), bill: parseBill(bill), badge: !(hide_badge && can(plan, 'hideBadge')) }
 }

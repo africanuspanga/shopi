@@ -674,5 +674,8 @@
   "AI can be wrong. You book a time on the service’s own page.",
   "A chat with a shop’s AI assistant: it is deleted 90 days after your last message. It keeps no name or phone number. To remove it sooner, write to hello@shopi.tz with the shop, the day and what you asked.",
   "Questions to the AI assistant, all shops together",
-  "Resting until {time}: the AI provider said its limit was reached. No shop shows Ask until then."
+  "Resting until {time}: the AI provider said its limit was reached. No shop shows Ask until then.",
+  "Invoices and quotes in TSh or US dollars, sent on WhatsApp",
+  "Start sending invoices",
+  "First, your account. Your first invoice comes next."
 ]

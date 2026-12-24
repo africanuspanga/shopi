@@ -1,6 +1,5 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
-import { TemboPill } from '#/components/tembo'
 import { Card, ErrorText, Field, FieldGroup, Page, Switch, TopBar } from '#/components/ui'
 import { getBillSettings, saveBillSettings } from '#/lib/api/invoices'
 import { eg, LANGUAGES, useT } from '#/lib/i18n'
@@ -24,7 +23,6 @@ function Settings() {
   const [tin, setTin] = useState(shop.tin)
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
-  const [usdNote, setUsdNote] = useState(false)
   const [error, setError] = useState('')
   const set = (patch: Partial<BillSettings>) => {
     setV((x) => ({ ...x, ...patch }))
@@ -37,14 +35,14 @@ function Settings() {
     setBusy(false)
     if ('error' in res)
       return setError(
-        res.error === 'email' ? t('That email doesn’t look right.') : res.error === 'tin' ? t('A TIN has 9 digits.') : res.error === 'usd' ? t('Invoices in US dollars come with Tembo.') : t('Something went wrong. Try again.'),
+        res.error === 'email' ? t('That email doesn’t look right.') : res.error === 'tin' ? t('A TIN has 9 digits.') : t('Something went wrong. Try again.'),
       )
     setSaved(true)
     router.invalidate()
   }
 
   return (
-    <Page>
+    <Page nav>
       <TopBar title={t('Invoice settings')} sub={t('Printed on every invoice and quote')} back="/app/invoices" />
       <div className="space-y-4">
         <Card title={t('Your business on invoices')} sub={t('Your name and logo come from your shop.')}>
@@ -105,20 +103,11 @@ function Settings() {
             <FieldGroup label={t('Currency')} radio>
               <div className="flex gap-2">
                 {CURRENCIES.map((c) => (
-                  <button key={c} type="button" role="radio" aria-checked={v.currency === c} aria-pressed={v.currency === c} className="chip" onClick={() => (c !== 'TZS' && !shop.usd ? setUsdNote(true) : set({ currency: c }))}>
+                  <button key={c} type="button" role="radio" aria-checked={v.currency === c} aria-pressed={v.currency === c} className="chip" onClick={() => set({ currency: c })}>
                     {c === 'TZS' ? 'TSh' : 'USD'}
-                    {c !== 'TZS' && !shop.usd && <TemboPill />}
                   </button>
                 ))}
               </div>
-              {usdNote && (
-                <p className="mt-2 text-13 text-muted">
-                  {t('Invoices in US dollars come with Tembo.')}{' '}
-                  <Link to="/app/plan" className="font-medium text-ink underline decoration-line-strong underline-offset-4">
-                    {t('See what Tembo adds')}
-                  </Link>
-                </p>
-              )}
             </FieldGroup>
             <FieldGroup label={t('Client’s language')} hint={t('For the WhatsApp message and the client’s page. Invoices and quotes print in English.')} radio>
               <div className="flex gap-2">

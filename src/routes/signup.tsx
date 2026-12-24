@@ -9,6 +9,8 @@ import { useHumanCheck } from '#/lib/turnstile'
 import { canonical } from '#/lib/seo'
 
 export const Route = createFileRoute('/signup')({
+  // `?for=invoices`: arrived from the invoices page (`/invoices`), so the screen speaks of invoices, not a shop.
+  validateSearch: (s: Record<string, unknown>): { for?: 'invoices' } => ({ for: s.for === 'invoices' ? 'invoices' : undefined }),
   beforeLoad: ({ context }) => {
     if (context.session.user) throw redirect({ to: context.session.shop ? '/app' : '/onboard' })
   },
@@ -19,6 +21,7 @@ export const Route = createFileRoute('/signup')({
 function Signup() {
   const t = useT()
   const router = useRouter()
+  const bills = Route.useSearch().for === 'invoices'
   const [form, setForm] = useState({ name: '', phone: '', password: '' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -41,9 +44,9 @@ function Signup() {
     >
       {/* Phones: what the seller is here for, as one small picture (the laptop shows the shop and this order on its
           dark panel). Left out on a short screen, where it would push Continue under the fold. */}
-      <NewOrderRow className="mb-8 lg:hidden [@media(max-height:719px)]:hidden" />
-      <h1 className="title text-32 md:text-40">{t('Open your shop')}</h1>
-      <p className="mt-2 text-15 text-muted">{t('First, your account. Your shop comes next.')}</p>
+      {!bills && <NewOrderRow className="mb-8 lg:hidden [@media(max-height:719px)]:hidden" />}
+      <h1 className="title text-32 md:text-40">{bills ? t('Start sending invoices') : t('Open your shop')}</h1>
+      <p className="mt-2 text-15 text-muted">{bills ? t('First, your account. Your first invoice comes next.') : t('First, your account. Your shop comes next.')}</p>
       <form
         className="mt-8 space-y-4"
         onSubmit={async (e) => {

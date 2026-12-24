@@ -14,7 +14,7 @@ import type { DocData } from '#/lib/invoice'
 import { eg, LANGUAGES, asLang, useLang, useT, type Lang } from '#/lib/i18n'
 import { logout, setLang } from '#/lib/api/session'
 import { catchInstallPrompt } from '#/lib/push'
-import { SETUP_STEPS, hasPage, inSetup } from '#/lib/setup'
+import { SETUP_STEPS, hasPage, inSetup, readStart } from '#/lib/setup'
 import { nameFromHandle, readSocialLink, type SocialFind } from '#/lib/social'
 
 /**
@@ -236,6 +236,15 @@ function ShopStep({
     setKind(next)
     setCategory('')
   }
+  // Came from the invoices page (`/invoices`): start with what they came for (readStart in lib/setup.ts). Read after the
+  // first paint, since the server can't see localStorage.
+  useEffect(() => {
+    if (shop) return
+    const start = readStart()
+    if (!start) return
+    setKind(start.kind)
+    if (INVOICE_CATEGORIES.some((c) => c.id === start.category)) setCategory(start.category)
+  }, [shop])
   const [whatsapp, setWhatsapp] = useState(shop?.whatsapp ?? login)
   const [free, setFree] = useState<boolean | null>(null)
   const [checking, setChecking] = useState(false)

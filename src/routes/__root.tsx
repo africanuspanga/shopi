@@ -54,6 +54,8 @@ function useDocumentLang() {
       for (const m of matches) {
         const shop = (m.loaderData as { shop?: { lang?: string } } | undefined)?.shop
         if ((m.routeId === '/$shop' || m.routeId === '/o/$code') && shop) return asLang(shop.lang)
+        // The invoices page is English only, like the documents.
+        if (m.routeId === '/invoices') return 'en'
       }
       return asLang((matches[0]?.context as { session?: { lang?: string } } | undefined)?.session?.lang)
     },

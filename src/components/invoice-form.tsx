@@ -1,8 +1,7 @@
-import { Link, useRouteContext } from '@tanstack/react-router'
+import { useRouteContext } from '@tanstack/react-router'
 import { useMemo, useState, type ReactNode } from 'react'
 import { BookUser, ChevronDown, Eye, Package, Plus, Search, Trash2 } from 'lucide-react'
 import { InvoiceDocument } from '#/components/invoice'
-import { TemboPill } from '#/components/tembo'
 import { Card, ErrorText, Field, FieldGroup, Sheet } from '#/components/ui'
 import { saveInvoice, type getInvoiceEditor } from '#/lib/api/invoices'
 import { addDays } from '#/lib/booking'
@@ -73,7 +72,6 @@ export function InvoiceForm({ data, kind, onSaved }: { data: Editor; kind: Invoi
   const [payDetails, setPayDetails] = useState(inv ? inv.pay_details : (bill?.bank ?? ''))
   const [moreText, setMoreText] = useState(!!(inv?.notes || inv?.terms))
   const [preview, setPreview] = useState(false)
-  const [usdNote, setUsdNote] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -108,9 +106,7 @@ export function InvoiceForm({ data, kind, onSaved }: { data: Editor; kind: Invoi
       if ('error' in res) {
         setBusy(false)
         return setError(
-          res.error === 'usd'
-            ? t('Invoices in US dollars come with Tembo.')
-            : res.error === 'due'
+          res.error === 'due'
               ? t('The due date can’t be before the date of the invoice.')
               : res.error === 'cancelled'
                 ? t('This one is cancelled. Reopen it to change it.')
@@ -302,22 +298,13 @@ export function InvoiceForm({ data, kind, onSaved }: { data: Editor; kind: Invoi
                     aria-pressed={currency === c}
                     disabled={currencyHeld && currency !== c}
                     className="chip"
-                    onClick={() => (c !== 'TZS' && !shop.usd && c !== inv?.currency ? setUsdNote(true) : setCurrency(c))}
+                    onClick={() => setCurrency(c)}
                   >
                     {c === 'TZS' ? 'TSh' : 'USD'}
-                    {c !== 'TZS' && !shop.usd && c !== inv?.currency && <TemboPill />}
                   </button>
                 ))}
               </div>
               {currencyHeld && <p className="mt-2 text-13 text-muted">{t('Payments were made in {currency}, so the currency stays.', { currency: currency === 'USD' ? 'USD' : 'TSh' })}</p>}
-              {usdNote && (
-                <p className="mt-2 text-13 text-muted">
-                  {t('Invoices in US dollars come with Tembo.')}{' '}
-                  <Link to="/app/plan" className="font-medium text-ink underline decoration-line-strong underline-offset-4">
-                    {t('See what Tembo adds')}
-                  </Link>
-                </p>
-              )}
             </FieldGroup>
             <FieldGroup label={t('Client’s language')} hint={t('For the WhatsApp message and the client’s page. Invoices and quotes print in English.')} radio>
               <div className="flex gap-2">

@@ -2772,5 +2772,8 @@
   "AI can be wrong. You book a time on the service’s own page.": "AI inaweza kukosea. Una-book muda kwenye ukurasa wa huduma yenyewe.",
   "A chat with a shop’s AI assistant: it is deleted 90 days after your last message. It keeps no name or phone number. To remove it sooner, write to hello@shopi.tz with the shop, the day and what you asked.": "Chat na msaidizi wa AI wa duka: inafutwa siku 90 baada ya ujumbe wako wa mwisho. Haihifadhi jina wala namba ya simu. Kuifuta mapema, andika kwa hello@shopi.tz ukitaja duka, siku na ulichouliza.",
   "Questions to the AI assistant, all shops together": "Maswali kwa msaidizi wa AI, maduka yote kwa pamoja",
-  "Resting until {time}: the AI provider said its limit was reached. No shop shows Ask until then.": "Imepumzika hadi {time}: mtoa huduma wa AI amesema kikomo chake kimefikiwa. Hakuna duka linaloonyesha Uliza hadi wakati huo."
+  "Resting until {time}: the AI provider said its limit was reached. No shop shows Ask until then.": "Imepumzika hadi {time}: mtoa huduma wa AI amesema kikomo chake kimefikiwa. Hakuna duka linaloonyesha Uliza hadi wakati huo.",
+  "Invoices and quotes in TSh or US dollars, sent on WhatsApp": "Invoice na quotation kwa TSh au dola za Marekani, zinazotumwa WhatsApp",
+  "Start sending invoices": "Anza kutuma invoice",
+  "First, your account. Your first invoice comes next.": "Kwanza, akaunti yako. Invoice yako ya kwanza inafuata."
 }

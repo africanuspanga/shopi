@@ -53,7 +53,7 @@ export const PLANS: { id: PlanId; name: string; price: number; lead: string; ite
       { text: msg('Bag links, discount codes and collections') },
       { text: msg('Your colour and cover photo') },
       { text: msg('Analytics for 7 and 30 days') },
-      { text: msg('Invoices and quotes in TSh, sent on WhatsApp') },
+      { text: msg('Invoices and quotes in TSh or US dollars, sent on WhatsApp') },
       { text: msg('An AI assistant that answers buyers: 100 questions a month') },
     ],
   },
@@ -71,7 +71,6 @@ export const PLANS: { id: PlanId; name: string; price: number; lead: string; ite
       { text: msg('Up to 2 shop assistants, each with their own login') },
       { text: msg('Unlimited AI product descriptions') },
       { text: msg('Unlimited questions to your AI assistant') },
-      { text: msg('Invoices and quotes in US dollars') },
       { text: msg('Recurring invoices and automatic reminders'), soon: true },
       { text: msg('500 SMS a year to your buyers, many sent automatically'), soon: true },
     ],
@@ -95,10 +94,10 @@ export function planState(s: PlanInput, at = Date.now()): PlanState {
 
 /**
  * What Tembo adds. Bulk import, colour and cover are free (the founder, 17 Nov). `staff`: shop assistants
- * (src/lib/staff.ts). `usd`: invoices and quotes in US dollars (src/lib/invoice.ts; the founder, 20 Nov: invoices in
- * TSh are free, unlimited).
+ * (src/lib/staff.ts). Invoices and quotes, in TSh or US dollars, are free and unlimited (US dollars were Tembo's from
+ * 20 Nov; the founder made them free on 25 Nov 2026: clearing agents bill in dollars).
  */
-export type Feature = 'domain' | 'fonts' | 'hideBadge' | 'fullAnalytics' | 'unlimitedProducts' | 'staff' | 'usd'
+export type Feature = 'domain' | 'fonts' | 'hideBadge' | 'fullAnalytics' | 'unlimitedProducts' | 'staff'
 
 /**
  * The one entitlement check, for the server functions and the UI. Demo shops show everything. `using`: the shop already

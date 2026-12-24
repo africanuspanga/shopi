@@ -14,6 +14,7 @@ import { Route as ShopRouteRouteImport } from './routes/$shop/route'
 import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as AppRouteRouteImport } from './routes/app/route'
 import { Route as DataDeletionRouteImport } from './routes/data-deletion'
+import { Route as InvoicesRouteImport } from './routes/invoices'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as OnboardRouteImport } from './routes/onboard'
 import { Route as PausedRouteImport } from './routes/paused'
@@ -100,6 +101,11 @@ const AppRouteRoute = AppRouteRouteImport.update({
 const DataDeletionRoute = DataDeletionRouteImport.update({
   id: '/data-deletion',
   path: '/data-deletion',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InvoicesRoute = InvoicesRouteImport.update({
+  id: '/invoices',
+  path: '/invoices',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -419,6 +425,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteRouteWithChildren
   '/app': typeof AppRouteRouteWithChildren
   '/data-deletion': typeof DataDeletionRoute
+  '/invoices': typeof InvoicesRoute
   '/login': typeof LoginRoute
   '/onboard': typeof OnboardRoute
   '/paused': typeof PausedRoute
@@ -485,6 +492,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/data-deletion': typeof DataDeletionRoute
+  '/invoices': typeof InvoicesRoute
   '/login': typeof LoginRoute
   '/onboard': typeof OnboardRoute
   '/paused': typeof PausedRoute
@@ -555,6 +563,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteRouteWithChildren
   '/app': typeof AppRouteRouteWithChildren
   '/data-deletion': typeof DataDeletionRoute
+  '/invoices': typeof InvoicesRoute
   '/login': typeof LoginRoute
   '/onboard': typeof OnboardRoute
   '/paused': typeof PausedRoute
@@ -626,6 +635,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/data-deletion'
+    | '/invoices'
     | '/login'
     | '/onboard'
     | '/paused'
@@ -692,6 +702,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/data-deletion'
+    | '/invoices'
     | '/login'
     | '/onboard'
     | '/paused'
@@ -761,6 +772,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/data-deletion'
+    | '/invoices'
     | '/login'
     | '/onboard'
     | '/paused'
@@ -831,6 +843,7 @@ export interface RootRouteChildren {
   AdminRouteRoute: typeof AdminRouteRouteWithChildren
   AppRouteRoute: typeof AppRouteRouteWithChildren
   DataDeletionRoute: typeof DataDeletionRoute
+  InvoicesRoute: typeof InvoicesRoute
   LoginRoute: typeof LoginRoute
   OnboardRoute: typeof OnboardRoute
   PausedRoute: typeof PausedRoute
@@ -890,6 +903,13 @@ declare module '@tanstack/react-router' {
       path: '/data-deletion'
       fullPath: '/data-deletion'
       preLoaderRoute: typeof DataDeletionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invoices': {
+      id: '/invoices'
+      path: '/invoices'
+      fullPath: '/invoices'
+      preLoaderRoute: typeof InvoicesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -1445,6 +1465,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRouteRoute: AdminRouteRouteWithChildren,
   AppRouteRoute: AppRouteRouteWithChildren,
   DataDeletionRoute: DataDeletionRoute,
+  InvoicesRoute: InvoicesRoute,
   LoginRoute: LoginRoute,
   OnboardRoute: OnboardRoute,
   PausedRoute: PausedRoute,

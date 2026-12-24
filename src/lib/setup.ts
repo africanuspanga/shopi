@@ -49,3 +49,30 @@ export const inSetup = (setup: number | null | undefined) => setup != null && se
  * menu still says Shop and Shop settings for everyone.
  */
 export const hasPage = (kind: string | null | undefined) => kind === 'services' || kind === 'invoices'
+
+/**
+ * A page that sends people to sign up for one thing (the invoices page, `/invoices`, built 25 Nov 2026)
+ * leaves what they came for in localStorage, and step 1 of the setup starts with it
+ * chosen: "I send them an invoice", and "Clearing and forwarding" when the page was opened as `?k=clearing`. It
+ * answers for 30 days and only before the shop exists; the seller can still tap anything else.
+ */
+export const START_KEY = 'shopi_start'
+const START_DAYS = 30
+
+export function keepStart(category: string | null) {
+  try {
+    localStorage.setItem(START_KEY, JSON.stringify({ kind: 'invoices', category: category ?? '', at: Date.now() }))
+  } catch {
+    // Private mode or storage full: the setup just starts with nothing chosen, as it always did.
+  }
+}
+
+export function readStart(): { kind: 'invoices'; category: string } | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(START_KEY) ?? 'null') as { kind?: unknown; category?: unknown; at?: unknown } | null
+    if (!s || s.kind !== 'invoices' || typeof s.at !== 'number' || Date.now() - s.at > START_DAYS * 86_400_000) return null
+    return { kind: 'invoices', category: typeof s.category === 'string' ? s.category : '' }
+  } catch {
+    return null
+  }
+}

@@ -177,6 +177,18 @@ patterns, motion, copy and the logo. `npm run check:design` enforces the scales.
   `node scripts/seed-zee-history.mjs --rising` first, so its changes point up) at 1440x900 x4/3 and 390x844 x2, in English and Swahili
   (`public/images/shopi-seller-dashboard-{desktop,phone}[-sw].webp`); phones get the phone picture. Retake them
   when Home changes. The top bar has the language switch. Long Swahili labels on the plan buttons wrap.
+- **The invoices page** (`src/routes/invoices.tsx`, `shopi.tz/invoices`; built 25 Nov 2026), for clearing and
+  forwarding agents, transport companies and anyone who bills clients: the promise, a short film, one button, nothing else.
+  **English only** (`useDocumentLang` returns `en` for it; no `t()`), like the documents. `?k=clearing` or
+  `?k=transport` changes only the line above the title. The film is `public/video/invoices-explainer.v1.mp4`
+  (1080x1350, 14.5 s, no sound; its source is kept outside this repo) with its poster; it plays once,
+  muted, never loops, ends on "Play again", and waits for a tap with reduced motion. The link preview is
+  `public/images/invoices-share.v1.png`. The button goes to
+  `/signup?for=invoices` ("Start sending invoices", no order picture), or to a new invoice for a logged-in shop.
+  The page leaves `shopi_start` in localStorage (`keepStart`/`readStart` in `lib/setup.ts`, 30 days), so setup
+  step 1 starts with "I send them an invoice" chosen, and "Clearing and forwarding" from `?k=clearing`; the seller
+  can still change both. `invoices`, `invoice` and `quotations` are reserved shop links. Nothing records visits to
+  it yet (Workers Logs can count them); sign-ups from it show as `kind = 'invoices'` shops.
 - Product kinds (`CATEGORIES` in `lib/format.ts`; the chips at setup and "What you sell" in Shop settings): since
   23 Nov 2026 also Bags, Hair and wigs, Phones, Home and kitchen, Kids and babies (the founder agreed; what sellers in
   Dar post most). Ids never change (`fashion`, `bags`, `hair`…), so `/admin`'s sales by category keeps its history.
@@ -630,10 +642,14 @@ patterns, motion, copy and the logo. `npm run check:design` enforces the scales.
   - **WhatsApp:** `sendText` (the message with the link) and `reminderText` (four tones: Friendly, Professional, Firm,
     Final notice; Ankara's), in the document's language, sent from the business's own WhatsApp (`whatsappTo`: the
     client's number when there is one).
-  - **Plans:** invoices and quotes in TSh are free and unlimited (with the Shopi line); `usd` is Tembo (`can(plan,
-    'usd')`, checked on save for a new document or a new currency, so one already in dollars stays editable after
-    Tembo ends; the USD chip says so instead of being disabled). `hideBadge` hides the line on invoices
-    too. Recurring invoices, automatic reminders and more designs are listed as Soon.
+  - **Plans:** invoices and quotes, **in TSh or US dollars**, are free and unlimited (with the Shopi line). US dollars
+    were Tembo's (`can(plan, 'usd')`) until 25 Nov 2026, when the founder made them free (clearing
+    and forwarding agents bill in dollars, and "free" should need no small print): the `usd`
+    feature, its checks in `saveInvoice` and `saveBillSettings` and the Tembo note on the USD chips are gone.
+    `hideBadge` hides the line on invoices too.
+  - **The invoice pages have the capsule's room** (`Page nav`: settings, new, edit, the invoice): until 25 Nov the
+    last button (Save on Invoice settings, Save invoice) sat under the floating capsule on a phone and couldn't be
+    tapped. Recurring invoices, automatic reminders and more designs are listed as Soon.
   - **Areas:** invoices, payments and clients are `orders` work (`areaOfPath`); invoice settings `owner`. **Where
     clients' money goes is the owner's:** the form hides "How to pay" from assistants, and `saveInvoice` gives an
     assistant's new document the settings' bank details and keeps an edit's stored ones, whatever the browser sends.

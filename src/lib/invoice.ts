@@ -13,7 +13,7 @@ import { addDays } from '#/lib/booking'
 export type InvoiceKind = 'invoice' | 'quote'
 export const asKind = (v: unknown): InvoiceKind => (v === 'quote' ? 'quote' : 'invoice')
 
-/** TSh for everyone; US dollars on Tembo (a clearing agent bills in USD). */
+/** TSh and US dollars, free for everyone (a clearing agent bills in USD; US dollars were Tembo's until 25 Nov 2026). */
 export type Currency = 'TZS' | 'USD'
 export const CURRENCIES: Currency[] = ['TZS', 'USD']
 export const asCurrency = (v: unknown): Currency => (v === 'USD' ? 'USD' : 'TZS')

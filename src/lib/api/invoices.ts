@@ -235,8 +235,6 @@ export const saveInvoice = createServerFn({ method: 'POST' })
       : null
     if (data.id && !before) return { error: 'gone' as const }
     if (before?.status === 'cancelled') return { error: 'cancelled' as const }
-    // Dollars are Tembo's, for a new document or a new currency; one already in dollars stays editable after Tembo ends.
-    if (currency !== 'TZS' && !doc.usd && currency !== before?.currency) return { error: 'usd' as const }
     // Payments are kept in the document's currency: changing it under them would rewrite what was paid.
     if (before && currency !== before.currency) {
       const held = await first(`SELECT 1 FROM invoice_payments WHERE invoice_id = ? AND status != 'rejected' LIMIT 1`, data.id)
@@ -553,7 +551,6 @@ export const saveBillSettings = createServerFn({ method: 'POST' })
     const email = data.email == null ? prev.email : str(data.email, 120).toLowerCase()
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { error: 'email' as const }
     const currency = data.currency == null ? prev.currency : asCurrency(data.currency)
-    if (currency !== 'TZS' && !doc.usd) return { error: 'usd' as const }
     const bill: BillSettings = {
       address: data.address == null ? prev.address : str(data.address, 300),
       email,

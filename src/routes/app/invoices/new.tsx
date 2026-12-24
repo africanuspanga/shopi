@@ -31,7 +31,7 @@ function NewInvoice() {
   const kind = search.kind === 'quote' ? 'quote' : 'invoice'
   if (!data) return null
   return (
-    <Page wide>
+    <Page nav wide>
       <TopBar title={kind === 'quote' ? t('New quote') : t('New invoice')} back="/app/invoices" />
       <InvoiceForm data={data} kind={kind} onSaved={(id) => navigate({ to: '/app/invoices/$id', params: { id } })} />
     </Page>

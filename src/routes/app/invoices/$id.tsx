@@ -118,7 +118,7 @@ function InvoicePage() {
             : t('Quote')
 
   return (
-    <Page wide>
+    <Page nav wide>
       <TopBar
         title={number}
         sub={clientTitle(inv.client, t)}

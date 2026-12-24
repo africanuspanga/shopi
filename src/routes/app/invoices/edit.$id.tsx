@@ -22,7 +22,7 @@ function EditInvoice() {
   const navigate = useNavigate()
   const inv = data.invoice!
   return (
-    <Page wide>
+    <Page nav wide>
       <TopBar title={t('Edit {number}', { number: displayNumber(inv.kind, inv.number) })} back={`/app/invoices/${inv.id}`} />
       <InvoiceForm data={data} kind={inv.kind} onSaved={(id) => navigate({ to: '/app/invoices/$id', params: { id } })} />
     </Page>
